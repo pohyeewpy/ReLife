@@ -331,11 +331,13 @@ export async function analyseItemPhoto({
   return normalizeResult(parsed);
 }
 
-export type LiveVerdict = 'Reuse' | 'Repair' | 'Donate' | 'Recycle';
+export type LiveVerdict = 'Reuse' | 'Repair' | 'Donate' | 'Recycle' | 'Dispose';
 
 export interface LiveCallAssessment {
   itemDetected: string;
   verdict: LiveVerdict;
+  canDonate: boolean;
+  canRecycle: boolean;
   confidence: 'High' | 'Medium' | 'Low';
   spokenResponse: string;
   quickTips: string[];
@@ -350,8 +352,19 @@ const LIVE_CALL_SCHEMA = {
     },
     verdict: {
       type: 'string',
-      enum: ['Reuse', 'Repair', 'Donate', 'Recycle'],
-      description: 'Single best sustainability action for this item.',
+      enum: ['Reuse', 'Repair', 'Donate', 'Recycle', 'Dispose'],
+      description:
+        'Single best sustainability action for this item. Use Dispose if it cannot be reused, repaired, donated, or recycled.',
+    },
+    canDonate: {
+      type: 'boolean',
+      description:
+        'True ONLY if the item is clean, functional, safe, and suitable to donate to someone else. False if broken, unsafe, heavily worn, or trash/recyclable only.',
+    },
+    canRecycle: {
+      type: 'boolean',
+      description:
+        'True if the item can be recycled through standard or specialized recycling. False if it is non-recyclable waste, contaminated, or cannot be recycled.',
     },
     confidence: {
       type: 'string',
@@ -368,10 +381,18 @@ const LIVE_CALL_SCHEMA = {
       description: '2-3 short, practical next steps for the user.',
     },
   },
-  required: ['itemDetected', 'verdict', 'confidence', 'spokenResponse', 'quickTips'],
+  required: [
+    'itemDetected',
+    'verdict',
+    'canDonate',
+    'canRecycle',
+    'confidence',
+    'spokenResponse',
+    'quickTips',
+  ],
 };
 
-const VALID_LIVE_VERDICTS: LiveVerdict[] = ['Reuse', 'Repair', 'Donate', 'Recycle'];
+const VALID_LIVE_VERDICTS: LiveVerdict[] = ['Reuse', 'Repair', 'Donate', 'Recycle', 'Dispose'];
 
 export async function analyseLiveVideoFrame({
   base64,
@@ -459,12 +480,22 @@ export async function analyseLiveVideoFrame({
     ? parsed.quickTips.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 3)
     : [];
 
+  const canDonate =
+    typeof parsed.canDonate === 'boolean'
+      ? parsed.canDonate
+      : verdict === 'Donate' || verdict === 'Reuse';
+
+  const canRecycle =
+    typeof parsed.canRecycle === 'boolean' ? parsed.canRecycle : verdict !== 'Dispose';
+
   return {
     itemDetected:
       typeof parsed.itemDetected === 'string' && parsed.itemDetected.trim()
         ? parsed.itemDetected.trim()
         : 'Item in view',
     verdict,
+    canDonate,
+    canRecycle,
     confidence,
     spokenResponse:
       typeof parsed.spokenResponse === 'string' && parsed.spokenResponse.trim()

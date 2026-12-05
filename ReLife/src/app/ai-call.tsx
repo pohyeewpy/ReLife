@@ -37,12 +37,15 @@ const VERDICT_COLORS: Record<LiveVerdict, { bg: string; text: string; icon: stri
   Repair: { bg: '#F59E0B', text: '#FFFFFF', icon: 'build-outline' },
   Donate: { bg: '#00BCAF', text: '#FFFFFF', icon: 'heart-outline' },
   Recycle: { bg: '#3B82F6', text: '#FFFFFF', icon: 'leaf-outline' },
+  Dispose: { bg: '#DC2626', text: '#FFFFFF', icon: 'close-circle-outline' },
 };
 
 const DEMO_ASSESSMENTS: LiveCallAssessment[] = [
   {
     itemDetected: 'Household Item (Demo)',
     verdict: 'Donate',
+    canDonate: true,
+    canRecycle: true,
     confidence: 'High',
     spokenResponse:
       'This looks like it is still in great usable shape! Donating it to a local community group or orphanage is the best way to give it a second life.',
@@ -54,23 +57,27 @@ const DEMO_ASSESSMENTS: LiveCallAssessment[] = [
   {
     itemDetected: 'Worn Item (Demo)',
     verdict: 'Repair',
+    canDonate: false,
+    canRecycle: true,
     confidence: 'Medium',
     spokenResponse:
       'With a quick fix, this item has plenty of life left. Tightening or replacing the worn part will keep it out of landfill.',
     quickTips: [
       'Check if screws or hinges just need tightening',
-      'Once repaired, you can reuse or donate it',
+      'Test that it works safely before using it again',
     ],
   },
   {
-    itemDetected: 'Recyclable Material (Demo)',
-    verdict: 'Recycle',
+    itemDetected: 'Non-Recyclable Waste (Demo)',
+    verdict: 'Dispose',
+    canDonate: false,
+    canRecycle: false,
     confidence: 'High',
     spokenResponse:
-      'Since it is no longer safe or practical to reuse, recycling is the cleanest option. Separate any batteries or mixed materials first.',
+      'This item cannot be recycled or donated due to mixed or contaminated materials. Please dispose of it safely in general waste.',
     quickTips: [
-      'Empty and rinse if applicable',
-      'Drop off at your nearest community recycling bin',
+      'Do not place it in the recycling bin to avoid contaminating other recyclables',
+      'Dispose of it in general household waste',
     ],
   },
 ];
@@ -247,7 +254,9 @@ export default function AICallScreen() {
 
   const handleGoToGive = (verdict: LiveVerdict) => {
     handleEndCall();
-    setSelectedIntent(verdict);
+    if (verdict !== 'Dispose') {
+      setSelectedIntent(verdict);
+    }
     router.navigate('/give');
   };
 
@@ -341,22 +350,44 @@ export default function AICallScreen() {
 
             {/* Live AI Verdict Card */}
             {assessment && verdictStyle ? (
-              <View style={styles.verdictCard}>
+              <View
+                style={[
+                  styles.verdictCard,
+                  !assessment.canRecycle && styles.verdictCardNotRecyclable,
+                ]}>
                 <View style={styles.verdictTop}>
-                  <View style={[styles.verdictBadge, { backgroundColor: verdictStyle.bg }]}>
+                  <View
+                    style={[
+                      styles.verdictBadge,
+                      {
+                        backgroundColor: !assessment.canRecycle
+                          ? '#DC2626'
+                          : verdictStyle.bg,
+                      },
+                    ]}>
                     <Ionicons
-                      name={verdictStyle.icon as keyof typeof Ionicons.glyphMap}
+                      name={
+                        (!assessment.canRecycle
+                          ? 'close-circle-outline'
+                          : verdictStyle.icon) as keyof typeof Ionicons.glyphMap
+                      }
                       size={15}
-                      color={verdictStyle.text}
+                      color="#FFFFFF"
                     />
-                    <Text style={[styles.verdictBadgeText, { color: verdictStyle.text }]}>
-                      {assessment.verdict}
+                    <Text style={[styles.verdictBadgeText, { color: '#FFFFFF' }]}>
+                      {!assessment.canRecycle ? 'Not Recyclable' : assessment.verdict}
                     </Text>
                   </View>
                   <Text style={styles.itemDetectedText} numberOfLines={1}>
                     {assessment.itemDetected}
                   </Text>
-                  <Text style={styles.confidenceText}>{assessment.confidence}</Text>
+                  <Text
+                    style={[
+                      styles.confidenceText,
+                      !assessment.canRecycle && { color: '#FCA5A5' },
+                    ]}>
+                    {assessment.confidence}
+                  </Text>
                 </View>
 
                 <Text style={styles.spokenText}>{assessment.spokenResponse}</Text>
@@ -371,13 +402,16 @@ export default function AICallScreen() {
                   </View>
                 ) : null}
 
-                <Pressable
-                  onPress={() => handleGoToGive(assessment.verdict)}
-                  style={({ pressed }) => [styles.listNowBtn, pressed && styles.pressed]}>
-                  <Text style={styles.listNowBtnText}>
-                    Continue to Give ({assessment.verdict}) →
-                  </Text>
-                </Pressable>
+                {assessment.canDonate &&
+                (assessment.verdict === 'Donate' || assessment.verdict === 'Reuse') ? (
+                  <Pressable
+                    onPress={() => handleGoToGive(assessment.verdict)}
+                    style={({ pressed }) => [styles.listNowBtn, pressed && styles.pressed]}>
+                    <Text style={styles.listNowBtnText}>
+                      Continue to Give ({assessment.verdict}) →
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
 
@@ -812,6 +846,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(89, 201, 165, 0.45)',
     gap: 8,
+  },
+  verdictCardNotRecyclable: {
+    backgroundColor: 'rgba(127, 29, 29, 0.92)',
+    borderColor: 'rgba(248, 113, 113, 0.7)',
   },
   verdictTop: {
     flexDirection: 'row',
