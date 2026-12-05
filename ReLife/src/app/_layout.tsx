@@ -2,6 +2,7 @@ import { DefaultTheme, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import AppTabs from '@/components/app-tabs';
+import { AuthModal } from '@/components/auth-modal';
 import { Palette } from '@/constants/theme';
 import { ReLifeProvider } from '@/context/relife-store';
 
@@ -23,6 +24,7 @@ export default function RootLayout() {
       <ReLifeProvider>
         <StatusBar style="dark" />
         <AppTabs />
+        <AuthModal />
       </ReLifeProvider>
     </ThemeProvider>
   );

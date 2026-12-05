@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -22,6 +21,11 @@ import {
   ItemIntent,
   useReLifeStore,
 } from '@/context/relife-store';
+import {
+  analyseItemPhoto,
+  extractBase64FromUri,
+} from '@/services/gemini-analyser';
+import { openInGoogleMaps } from '@/utils/maps';
 
 const INTENTS: ItemIntent[] = [
   'Reuse',
@@ -42,59 +46,14 @@ const CATEGORIES: ItemCategory[] = [
 
 const CONDITIONS: ItemCondition[] = ['Like New', 'Good', 'Fair'];
 
-interface AnalysisSuggestion {
-  title: string;
-  category: ItemCategory;
-  condition: ItemCondition;
-  intent: ItemIntent;
-  description: string;
-  reason: string;
-}
-
-const SAMPLE_SUGGESTIONS: AnalysisSuggestion[] = [
-  {
-    title: 'Pre-loved Table Lamp',
-    category: 'Furniture',
-    condition: 'Good',
-    intent: 'Reuse',
-    description: 'Working bedside lamp with warm shade, clean cord and switch.',
-    reason: 'Intact household lighting is ideal for direct reuse by students or new renters.',
-  },
-  {
-    title: 'Children Storybooks Bundle',
-    category: 'Books',
-    condition: 'Like New',
-    intent: 'Give to the needy',
-    description: 'Set of illustrated storybooks in clean condition, ready for reading corners.',
-    reason: 'Great match for community shelters and children learning centres.',
-  },
-  {
-    title: 'Winter Jacket (Medium)',
-    category: 'Clothing',
-    condition: 'Good',
-    intent: 'Donate',
-    description: 'Clean warm jacket with working zipper and pockets.',
-    reason: 'Clean outerwear can be donated directly to local shelters.',
-  },
-];
-
-function inferSuggestionFromText(fileName?: string | null): AnalysisSuggestion {
-  const lower = (fileName ?? '').toLowerCase();
-  if (lower.includes('book')) return SAMPLE_SUGGESTIONS[1];
-  if (lower.includes('jacket') || lower.includes('cloth') || lower.includes('shirt')) {
-    return SAMPLE_SUGGESTIONS[2];
-  }
-  return SAMPLE_SUGGESTIONS[0];
-}
-
 export default function GiveScreen() {
-  const router = useRouter();
   const {
     currentUser,
     items,
     requests,
     selectedIntent,
     setSelectedIntent,
+    openAuthModal,
     addItem,
     deleteItem,
     updateRequestStatus,
@@ -102,6 +61,8 @@ export default function GiveScreen() {
 
   const [tab, setTab] = useState<'publish' | 'manage'>('publish');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [photoMimeType, setPhotoMimeType] = useState<string>('image/jpeg');
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [analysisReason, setAnalysisReason] = useState<string | null>(null);
 
@@ -113,29 +74,41 @@ export default function GiveScreen() {
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const runAnalysis = (suggestion: AnalysisSuggestion) => {
-    if (timerRef.current) clearTimeout(timerRef.current);
+  const runGeminiAnalysis = async (base64: string, mimeType: string) => {
     setIsAnalysing(true);
     setError(null);
     setAnalysisReason(null);
 
-    timerRef.current = setTimeout(() => {
-      setTitle(suggestion.title);
-      setCategory(suggestion.category);
-      setCondition(suggestion.condition);
-      setSelectedIntent(suggestion.intent);
-      setDescription(suggestion.description);
-      setAnalysisReason(suggestion.reason);
+    try {
+      const result = await analyseItemPhoto({ base64, mimeType });
+      setTitle(result.title);
+      setCategory(result.category);
+      setCondition(result.condition);
+      setSelectedIntent(result.intent);
+      setDescription(result.description);
+      setAnalysisReason(result.reason);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Could not analyse the photo right now.';
+      setError(`Analysis failed: ${message}`);
+    } finally {
       setIsAnalysing(false);
-    }, 650);
+    }
+  };
+
+  const processSelectedAsset = async (asset: ImagePicker.ImagePickerAsset) => {
+    const mime = asset.mimeType || 'image/jpeg';
+    setPhotoUri(asset.uri);
+    setPhotoMimeType(mime);
+
+    const b64 = asset.base64 || (await extractBase64FromUri(asset.uri));
+    if (!b64) {
+      setError('Photo loaded, but could not read image data for analysis.');
+      return;
+    }
+
+    setPhotoBase64(b64);
+    await runGeminiAnalysis(b64, mime);
   };
 
   const handleSnapPhoto = async () => {
@@ -150,16 +123,15 @@ export default function GiveScreen() {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
-        quality: 0.7,
+        quality: 0.65,
+        base64: true,
       });
 
       if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        setPhotoUri(asset.uri);
-        runAnalysis(inferSuggestionFromText(asset.fileName));
+        await processSelectedAsset(result.assets[0]);
       }
     } catch {
-      setError('Camera is unavailable here. Try Choose Photo or Sample Analysis.');
+      setError('Camera is unavailable on this device. Try Choose Photo instead.');
     }
   };
 
@@ -175,27 +147,29 @@ export default function GiveScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
-        quality: 0.7,
+        quality: 0.65,
+        base64: true,
       });
 
       if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
-        setPhotoUri(asset.uri);
-        runAnalysis(inferSuggestionFromText(asset.fileName));
+        await processSelectedAsset(result.assets[0]);
       }
     } catch {
-      setError('Could not open photo library. Try Sample Analysis or fill in manually.');
+      setError('Could not open photo library. Please try again.');
     }
   };
 
-  const handleSampleAnalysis = () => {
-    const pick = SAMPLE_SUGGESTIONS[items.length % SAMPLE_SUGGESTIONS.length];
-    runAnalysis(pick);
+  const handleReanalyse = async () => {
+    if (!photoBase64) {
+      setError('Snap or choose a photo first so Gemini can analyse it.');
+      return;
+    }
+    await runGeminiAnalysis(photoBase64, photoMimeType);
   };
 
   const handlePublish = () => {
     if (!title.trim()) {
-      setError('Please enter an item title (or snap/analyse an item first).');
+      setError('Please enter an item title (or snap/choose a photo to analyse).');
       return;
     }
 
@@ -210,6 +184,7 @@ export default function GiveScreen() {
     });
 
     setPhotoUri(null);
+    setPhotoBase64(null);
     setAnalysisReason(null);
     setTitle('');
     setLocation('');
@@ -234,7 +209,12 @@ export default function GiveScreen() {
               requesters reach you.
             </Text>
             <Pressable
-              onPress={() => router.push('/auth?redirect=/give')}
+              onPress={() =>
+                openAuthModal({
+                  defaultAccountType: 'user',
+                  reason: 'Sign up or log in as an Individual to snap & give an item.',
+                })
+              }
               style={({ pressed }) => [styles.submitBtn, pressed && styles.pressed]}>
               <Text style={styles.submitBtnText}>Sign up / Log in</Text>
             </Pressable>
@@ -305,6 +285,7 @@ export default function GiveScreen() {
                     <Pressable
                       onPress={() => {
                         setPhotoUri(null);
+                        setPhotoBase64(null);
                         setAnalysisReason(null);
                       }}
                       style={styles.clearPhotoBtn}>
@@ -340,20 +321,23 @@ export default function GiveScreen() {
                   </Pressable>
                 </View>
 
-                <Pressable
-                  onPress={handleSampleAnalysis}
-                  style={({ pressed }) => [styles.sampleLinkBtn, pressed && styles.pressed]}>
-                  <Ionicons name="sparkles-outline" size={14} color={Palette.seaweed} />
-                  <Text style={styles.sampleLinkText}>
-                    {photoUri ? 'Re-analyse photo' : 'Auto-fill with sample item analysis'}
-                  </Text>
-                </Pressable>
+                {photoUri ? (
+                  <Pressable
+                    onPress={handleReanalyse}
+                    disabled={isAnalysing}
+                    style={({ pressed }) => [styles.sampleLinkBtn, pressed && styles.pressed]}>
+                    <Ionicons name="sparkles-outline" size={14} color={Palette.seaweed} />
+                    <Text style={styles.sampleLinkText}>
+                      {isAnalysing ? 'Analysing with Gemini...' : 'Re-analyse photo with Gemini'}
+                    </Text>
+                  </Pressable>
+                ) : null}
 
                 {isAnalysing ? (
                   <View style={styles.analysingBox}>
                     <ActivityIndicator size="small" color={Palette.seaweed} />
                     <Text style={styles.analysingText}>
-                      Analysing item &amp; finding best second-life option...
+                      Gemini is analysing your photo &amp; suggesting the best second-life path...
                     </Text>
                   </View>
                 ) : null}
@@ -462,11 +446,21 @@ export default function GiveScreen() {
                 </View>
 
                 <View style={styles.field}>
-                  <Text style={styles.label}>Pickup Location</Text>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>Pickup Location</Text>
+                    <Pressable
+                      onPress={() => openInGoogleMaps(location)}
+                      style={({ pressed }) => [styles.mapLinkBtn, pressed && styles.pressed]}>
+                      <Ionicons name="location-outline" size={14} color={Palette.seaweed} />
+                      <Text style={styles.mapLinkText}>
+                        {location.trim() ? 'Preview in Google Maps' : 'Open Google Maps'}
+                      </Text>
+                    </Pressable>
+                  </View>
                   <TextInput
                     value={location}
                     onChangeText={setLocation}
-                    placeholder="e.g., Central Station Area"
+                    placeholder="Address, landmark, or Google Maps link..."
                     placeholderTextColor={Palette.muted}
                     style={styles.input}
                   />
@@ -534,9 +528,28 @@ export default function GiveScreen() {
                         {item.description || 'No description provided.'}
                       </Text>
                       <View style={styles.cardBottom}>
-                        <Text style={styles.metaText}>
-                          {item.condition} &middot; {item.location || 'N/A'}
-                        </Text>
+                        <View style={styles.locationMetaWrap}>
+                          <Text style={styles.metaText}>{item.condition}</Text>
+                          {item.location ? (
+                            <Pressable
+                              onPress={() => openInGoogleMaps(item.location)}
+                              style={({ pressed }) => [
+                                styles.mapInlineBtn,
+                                pressed && styles.pressed,
+                              ]}>
+                              <Ionicons
+                                name="location-outline"
+                                size={14}
+                                color={Palette.seaweed}
+                              />
+                              <Text style={styles.mapInlineText} numberOfLines={1}>
+                                {item.location}
+                              </Text>
+                            </Pressable>
+                          ) : (
+                            <Text style={styles.metaText}>&middot; N/A</Text>
+                          )}
+                        </View>
                         <Pressable
                           onPress={() => deleteItem(item.id)}
                           style={({ pressed }) => [
@@ -896,6 +909,49 @@ const styles = StyleSheet.create({
   },
   field: {
     gap: 8,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mapLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: Palette.surfaceTint,
+    borderWidth: 1,
+    borderColor: Palette.border,
+  },
+  mapLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Palette.seaweed,
+  },
+  locationMetaWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginRight: 8,
+  },
+  mapInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 1,
+  },
+  mapInlineText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.seaweed,
+    textDecorationLine: 'underline',
+    flexShrink: 1,
   },
   label: {
     fontSize: 14,

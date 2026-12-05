@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RelifeHeader } from '@/components/relife-header';
 import { Fonts, MaxContentWidth, Palette } from '@/constants/theme';
 import { ItemCategory, useReLifeStore } from '@/context/relife-store';
+import { openInGoogleMaps } from '@/utils/maps';
 
 const CATEGORIES: ('All' | ItemCategory)[] = [
   'All',
@@ -18,7 +19,7 @@ const CATEGORIES: ('All' | ItemCategory)[] = [
 ];
 
 export default function NeedsScreen() {
-  const { items, requests, createRequest } = useReLifeStore();
+  const { currentUser, items, requests, createRequest, openAuthModal } = useReLifeStore();
   const [tab, setTab] = useState<'browse' | 'requests'>('browse');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'All' | ItemCategory>('All');
@@ -40,7 +41,25 @@ export default function NeedsScreen() {
   });
 
   const handleRequest = (itemId: string, title: string) => {
-    const ok = createRequest(itemId, notes[itemId] ?? '');
+    const note = notes[itemId] ?? '';
+
+    if (!currentUser) {
+      openAuthModal({
+        defaultAccountType: 'organisation',
+        reason: `Sign up or log in to request "${title}".`,
+        onSuccess: (user) => {
+          const ok = createRequest(itemId, note, user);
+          if (ok) {
+            setNotes((prev) => ({ ...prev, [itemId]: '' }));
+            setBanner(`Request sent for "${title}".`);
+            setTab('requests');
+          }
+        },
+      });
+      return;
+    }
+
+    const ok = createRequest(itemId, note);
     if (ok) {
       setNotes((prev) => ({ ...prev, [itemId]: '' }));
       setBanner(`Request sent for "${title}".`);
@@ -158,9 +177,24 @@ export default function NeedsScreen() {
                         {item.description || 'No description provided.'}
                       </Text>
                       <Text style={styles.metaText}>
-                        Condition: {item.condition} &middot; {item.location || 'N/A'}
+                        Condition: {item.condition} &middot; Published by {item.publisherName}
                       </Text>
-                      <Text style={styles.metaText}>Published by {item.publisherName}</Text>
+
+                      {item.location ? (
+                        <Pressable
+                          onPress={() => openInGoogleMaps(item.location)}
+                          style={({ pressed }) => [styles.mapPill, pressed && styles.pressed]}>
+                          <Ionicons name="location-outline" size={15} color={Palette.seaweed} />
+                          <Text style={styles.mapPillText} numberOfLines={1}>
+                            {item.location} (Google Maps)
+                          </Text>
+                          <Ionicons
+                            name="open-outline"
+                            size={13}
+                            color={Palette.seaweed}
+                          />
+                        </Pressable>
+                      ) : null}
 
                       <View style={styles.requestForm}>
                         <TextInput
@@ -188,7 +222,23 @@ export default function NeedsScreen() {
             </View>
           ) : (
             <View style={styles.sectionBody}>
-              {requests.length === 0 ? (
+              {!currentUser ? (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.emptyText}>
+                    Sign up or log in to request items and track your requests.
+                  </Text>
+                  <Pressable
+                    onPress={() =>
+                      openAuthModal({
+                        defaultAccountType: 'organisation',
+                        reason: 'Sign up or log in as an Organisation to track item requests.',
+                      })
+                    }
+                    style={styles.primaryPillBtn}>
+                    <Text style={styles.primaryPillBtnText}>Sign up / Log in</Text>
+                  </Pressable>
+                </View>
+              ) : requests.length === 0 ? (
                 <View style={styles.emptyBox}>
                   <Text style={styles.emptyText}>You have not requested any items yet.</Text>
                   <Pressable onPress={() => setTab('browse')} style={styles.primaryPillBtn}>
@@ -394,6 +444,26 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     color: Palette.muted,
+  },
+  mapPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Palette.surfaceTint,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    marginTop: 2,
+    maxWidth: '100%',
+  },
+  mapPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Palette.seaweed,
+    flexShrink: 1,
   },
   quote: {
     fontSize: 14,

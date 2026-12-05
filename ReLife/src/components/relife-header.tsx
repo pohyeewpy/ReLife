@@ -7,12 +7,23 @@ import { useReLifeStore } from '@/context/relife-store';
 
 export function RelifeHeader() {
   const router = useRouter();
-  const { currentUser } = useReLifeStore();
+  const { currentUser, openAuthModal } = useReLifeStore();
+
+  const handleAuthPress = () => {
+    if (currentUser) {
+      router.navigate('/auth');
+      return;
+    }
+    openAuthModal({
+      defaultAccountType: 'user',
+      reason: 'Sign up or log in to share items or request items for your organisation.',
+    });
+  };
 
   return (
     <View style={styles.header}>
       <Pressable
-        onPress={() => router.push('/')}
+        onPress={() => router.navigate('/')}
         style={({ pressed }) => [styles.brandBtn, pressed && styles.pressed]}>
         <MaterialCommunityIcons name="recycle" size={22} color={Palette.seaweed} />
         <Text style={styles.brandText}>ReLife</Text>
@@ -20,13 +31,13 @@ export function RelifeHeader() {
 
       <View style={styles.rightActions}>
         <Pressable
-          onPress={() => router.push('/needs')}
+          onPress={() => router.navigate('/needs')}
           style={({ pressed }) => [styles.navLink, pressed && styles.pressed]}>
           <Text style={styles.navLinkText}>Needs</Text>
         </Pressable>
 
         <Pressable
-          onPress={() => router.push('/auth')}
+          onPress={handleAuthPress}
           accessibilityLabel={currentUser ? 'Account settings' : 'Sign in to ReLife'}
           style={({ pressed }) => [styles.authPill, pressed && styles.pressed]}>
           {currentUser ? (
