@@ -53,14 +53,8 @@
       "requesterId": "req-elderly-123",
       "requesterName": "Elderly Home 123",
       "title": "Living Room Seating Needed",
-      "categories": [
-        "Furniture"
-      ],
-      "specificItems": [
-        "Sofa",
-        "Chairs",
-        "Side Table"
-      ],
+      "categories": ["Furniture"],
+      "specificItems": ["Sofa", "Chairs", "Side Table"],
       "urgency": "High",
       "condition": "Good / Working",
       "location": "123 Silver Oak Ave, North District",
@@ -73,16 +67,8 @@
       "requesterId": "req-orphanage-abc",
       "requesterName": "Orphanage ABC",
       "title": "Reading Corner & Playroom Items",
-      "categories": [
-        "Books",
-        "Toys"
-      ],
-      "specificItems": [
-        "Children's Storybooks",
-        "Educational Toys",
-        "Board Games",
-        "Building Blocks"
-      ],
+      "categories": ["Books", "Toys"],
+      "specificItems": ["Children's Storybooks", "Educational Toys", "Board Games", "Building Blocks"],
       "urgency": "Medium",
       "condition": "Clean & Complete",
       "location": "45 Sunshine Rd, Central Park Area",
