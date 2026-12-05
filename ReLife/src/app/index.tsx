@@ -6,52 +6,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RelifeHeader } from '@/components/relife-header';
 import { Fonts, MaxContentWidth, Palette } from '@/constants/theme';
-import { ItemIntent, useReLifeStore } from '@/context/relife-store';
+import { useReLifeStore } from '@/context/relife-store';
 import { openInGoogleMaps } from '@/utils/maps';
-
-const INTENT_PILLS: {
-  label: ItemIntent;
-  bg: string;
-  text: string;
-  border?: string;
-}[] = [
-  { label: 'Reuse', bg: Palette.seaweed, text: Palette.white },
-  { label: 'Repair', bg: Palette.lightSeaGreen, text: Palette.white },
-  { label: 'Donate', bg: Palette.mintLeaf, text: Palette.ink },
-  { label: 'Recycle', bg: Palette.white, text: '#0F6B58', border: Palette.seaweed },
-];
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { currentUser, items, requests, setSelectedIntent, openAuthModal } = useReLifeStore();
+  const { currentUser, items, categoryRequests, openAuthModal } = useReLifeStore();
 
   const availableItems = items.filter(
     (item) => item.status === 'available' && item.intent === 'Donate'
   );
 
-  const handleGivePress = () => {
-    if (!currentUser) {
-      openAuthModal({
-        defaultAccountType: 'user',
-        reason: 'Sign up or log in as an Individual to snap & give an item.',
-        onSuccess: () => router.navigate('/give'),
-      });
-      return;
-    }
-    router.navigate('/give');
-  };
-
-  const handleIntentPress = (intent: ItemIntent) => {
-    setSelectedIntent(intent);
-    if (!currentUser) {
-      openAuthModal({
-        defaultAccountType: 'user',
-        reason: 'Sign up or log in as an Individual to snap & give an item.',
-        onSuccess: () => router.navigate('/give'),
-      });
-      return;
-    }
-    router.navigate('/give');
+  const handleRequestCategoryPress = () => {
+    router.navigate('/request-item');
   };
 
   const handleHomeRequestPress = (itemTitle: string) => {
@@ -86,111 +53,225 @@ export default function HomeScreen() {
           end={{ x: 0.9, y: 0.95 }}
           style={styles.heroGradient}>
           <View style={styles.heroInner}>
-            <View style={styles.eyebrowPill}>
-              <Ionicons name="sparkles-outline" size={14} color={Palette.seaweed} />
-              <Text style={styles.eyebrowText}>Snap it. We&apos;ll fill in the rest.</Text>
-            </View>
+            {!currentUser ? (
+              <>
+                <View style={styles.eyebrowPill}>
+                  <Ionicons name="sparkles-outline" size={14} color={Palette.seaweed} />
+                  <Text style={styles.eyebrowText}>Give items a second life</Text>
+                </View>
 
-            <Text style={styles.heroTitle}>
-              Every unwanted thing deserves a{' '}
-              <Text style={styles.heroTitleAccent}>second life.</Text>
-            </Text>
+                <Text style={styles.heroTitle}>
+                  Welcome to <Text style={styles.heroTitleAccent}>ReLife.</Text>
+                </Text>
 
-            <Text style={styles.heroSubtitle}>
-              Photograph an item and ReLife suggests whether to reuse, repair, donate, recycle
-              &mdash; or pass it on to orphanages and shelters asking for it.
-            </Text>
+                <Text style={styles.heroSubtitle}>
+                  Connect generous donors with households, elderly homes, orphanages, and
+                  community groups. Sign in to request needed items by category or share pre-loved
+                  items with people who need them.
+                </Text>
 
-            <View style={styles.ctaGroup}>
-              <Pressable
-                onPress={handleGivePress}
-                style={({ pressed }) => [
-                  styles.pillBtn,
-                  styles.pillBtnPrimary,
-                  pressed && styles.pressed,
-                ]}>
-                <Ionicons name="camera-outline" size={18} color={Palette.white} />
-                <Text style={styles.pillBtnPrimaryText}>Give an item</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => router.navigate('/needs')}
-                style={({ pressed }) => [
-                  styles.pillBtn,
-                  styles.pillBtnSecondary,
-                  pressed && styles.pressed,
-                ]}>
-                <MaterialCommunityIcons
-                  name="hand-heart-outline"
-                  size={18}
-                  color={Palette.ink}
-                />
-                <Text style={styles.pillBtnSecondaryText}>See what&apos;s needed</Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.intentRow}>
-              {INTENT_PILLS.map((pill) => (
-                <Pressable
-                  key={pill.label}
-                  onPress={() => handleIntentPress(pill.label)}
-                  style={({ pressed }) => [
-                    styles.intentPill,
-                    { backgroundColor: pill.bg },
-                    pill.border ? { borderWidth: 1.5, borderColor: pill.border } : null,
-                    pressed && styles.pressed,
-                  ]}>
-                  <Text style={[styles.intentPillText, { color: pill.text }]}>
-                    {pill.label}
+                <View style={styles.ctaGroup}>
+                  <Pressable
+                    onPress={() =>
+                      openAuthModal({
+                        defaultAccountType: 'organisation',
+                        reason:
+                          'Log in or create an account to request items or share pre-loved items.',
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnPrimary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="log-in-outline" size={18} color={Palette.white} />
+                    <Text style={styles.pillBtnPrimaryText}>Sign in / Create account</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : currentUser.accountType === 'user' ? (
+              <>
+                <View style={styles.eyebrowPill}>
+                  <Ionicons name="videocam-outline" size={14} color={Palette.seaweed} />
+                  <Text style={styles.eyebrowText}>
+                    Welcome back, {currentUser.name.split(' ')[0]}
                   </Text>
-                </Pressable>
-              ))}
-            </View>
+                </View>
+
+                <Text style={styles.heroTitle}>
+                  Give your items a{' '}
+                  <Text style={styles.heroTitleAccent}>second life.</Text>
+                </Text>
+
+                <Text style={styles.heroSubtitle}>
+                  Start a live AI video call to find out if your item can be reused, repaired,
+                  donated, or recycled &mdash; or publish it directly to community organisations.
+                </Text>
+
+                <View style={styles.ctaGroup}>
+                  <Pressable
+                    onPress={() => router.navigate('/ai-call')}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnPrimary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="videocam-outline" size={18} color={Palette.white} />
+                    <Text style={styles.pillBtnPrimaryText}>Live AI Video Call</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => router.navigate('/give')}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnSecondary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="camera-outline" size={18} color={Palette.ink} />
+                    <Text style={styles.pillBtnSecondaryText}>Snap &amp; Give an item</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.eyebrowPill}>
+                  <Ionicons name="heart-outline" size={14} color={Palette.seaweed} />
+                  <Text style={styles.eyebrowText}>
+                    Welcome back, {currentUser.name.split(' ')[0]}
+                  </Text>
+                </View>
+
+                <Text style={styles.heroTitle}>
+                  Get the items that matter{' '}
+                  <Text style={styles.heroTitleAccent}>most.</Text>
+                </Text>
+
+                <Text style={styles.heroSubtitle}>
+                  Share the categories your household or organisation needs &mdash; from furniture
+                  and clean clothes to books, toys, and working appliances &mdash; so generous
+                  donors can reach you directly.
+                </Text>
+
+                <View style={styles.ctaGroup}>
+                  <Pressable
+                    onPress={handleRequestCategoryPress}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnPrimary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="add-circle-outline" size={18} color={Palette.white} />
+                    <Text style={styles.pillBtnPrimaryText}>Request items by category</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => router.navigate('/needs')}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnSecondary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <MaterialCommunityIcons
+                      name="hand-heart-outline"
+                      size={18}
+                      color={Palette.ink}
+                    />
+                    <Text style={styles.pillBtnSecondaryText}>Browse &amp; manage needs</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
           </View>
         </LinearGradient>
 
         <View style={styles.sectionsContainer}>
+          {!currentUser ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>How ReLife works</Text>
+              <View style={styles.cardList}>
+                <View style={styles.card}>
+                  <View style={styles.cardRowTop}>
+                    <Text style={styles.cardTitle}>For Requesters &amp; Organisations</Text>
+                    <Ionicons name="heart-outline" size={20} color={Palette.seaweed} />
+                  </View>
+                  <Text style={styles.cardDescription}>
+                    Post the generic item categories you need &mdash; such as furniture, clean
+                    clothes, books, toys, or working appliances &mdash; and track every request in
+                    one place.
+                  </Text>
+                </View>
+
+                <View style={styles.card}>
+                  <View style={styles.cardRowTop}>
+                    <Text style={styles.cardTitle}>For Donors &amp; Individuals</Text>
+                    <Ionicons name="gift-outline" size={20} color={Palette.seaweed} />
+                  </View>
+                  <Text style={styles.cardDescription}>
+                    Give pre-loved items a meaningful second life by matching them directly with
+                    elderly homes, orphanages, and families asking for them.
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Organisations need</Text>
-              <Pressable
-                onPress={() => router.navigate('/needs')}
-                style={({ pressed }) => pressed && styles.pressed}>
-                <Text style={styles.sectionLink}>All needs &rarr;</Text>
-              </Pressable>
+              {currentUser ? (
+                <Pressable
+                  onPress={() => router.navigate('/request-item')}
+                  style={({ pressed }) => pressed && styles.pressed}>
+                  <Text style={styles.sectionLink}>+ New request</Text>
+                </Pressable>
+              ) : null}
             </View>
 
-            {requests.length === 0 ? (
-              <Text style={styles.emptyText}>No requests yet.</Text>
+            {categoryRequests.length === 0 ? (
+              <Text style={styles.emptyText}>No category requests yet.</Text>
             ) : (
               <View style={styles.cardList}>
-                {requests.slice(0, 4).map((req) => (
+                {categoryRequests.slice(0, 4).map((req) => (
                   <View key={req.id} style={styles.card}>
                     <View style={styles.cardRowTop}>
-                      <Text style={styles.cardTitle}>{req.itemTitle}</Text>
+                      <Text style={styles.cardTitle}>{req.title}</Text>
                       <View
                         style={[
                           styles.statusBadge,
-                          req.status === 'approved'
-                            ? styles.badgeMint
-                            : req.status === 'declined'
-                              ? styles.badgeDanger
+                          req.urgency === 'High'
+                            ? styles.badgeDanger
+                            : req.status === 'open'
+                              ? styles.badgeMint
                               : styles.badgeTeal,
                         ]}>
                         <Text
                           style={[
                             styles.statusBadgeText,
-                            req.status === 'declined'
+                            req.urgency === 'High'
                               ? { color: Palette.danger }
                               : { color: Palette.ink },
                           ]}>
-                          {req.status}
+                          {req.urgency}
                         </Text>
                       </View>
                     </View>
                     <Text style={styles.cardMeta}>Requested by {req.requesterName}</Text>
-                    {req.message ? (
-                      <Text style={styles.cardMessage}>&ldquo;{req.message}&rdquo;</Text>
+                    <View style={styles.tagWrap}>
+                      {req.categories.map((cat) => (
+                        <View key={cat} style={[styles.statusBadge, styles.badgeMint]}>
+                          <Text style={[styles.statusBadgeText, { color: Palette.ink }]}>
+                            {cat}
+                          </Text>
+                        </View>
+                      ))}
+                      {req.specificItems.map((sub) => (
+                        <View key={sub} style={styles.subChip}>
+                          <Text style={styles.subChipText}>{sub}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    {req.notes ? (
+                      <Text style={styles.cardDescription}>{req.notes}</Text>
                     ) : null}
                   </View>
                 ))}
@@ -346,7 +427,6 @@ const styles = StyleSheet.create({
   ctaGroup: {
     alignItems: 'flex-start',
     gap: 12,
-    marginBottom: 24,
   },
   pillBtn: {
     flexDirection: 'row',
@@ -372,21 +452,6 @@ const styles = StyleSheet.create({
   pillBtnSecondaryText: {
     color: Palette.ink,
     fontSize: 15,
-    fontWeight: '600',
-  },
-  intentRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    maxWidth: 380,
-  },
-  intentPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  intentPillText: {
-    fontSize: 13,
     fontWeight: '600',
   },
   sectionsContainer: {
@@ -463,11 +528,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Palette.muted,
   },
-  cardMessage: {
-    fontSize: 14,
-    fontStyle: 'italic',
-    color: Palette.ink,
-  },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -529,5 +589,24 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  tagWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  subChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: Palette.surfaceTint,
+    borderWidth: 1,
+    borderColor: Palette.border,
+  },
+  subChipText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: Palette.ink,
   },
 });

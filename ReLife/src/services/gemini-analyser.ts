@@ -386,3 +386,177 @@ export async function analyseItemPhoto({
   const parsed = JSON.parse(outputText) as Record<string, unknown>;
   return normalizeResult(parsed);
 }
+
+export type LiveVerdict = 'Reuse' | 'Repair' | 'Donate' | 'Recycle' | 'Dispose';
+
+export interface LiveCallAssessment {
+  itemDetected: string;
+  verdict: LiveVerdict;
+  canDonate: boolean;
+  canRecycle: boolean;
+  confidence: 'High' | 'Medium' | 'Low';
+  spokenResponse: string;
+  quickTips: string[];
+}
+
+const LIVE_CALL_SCHEMA = {
+  type: 'object',
+  properties: {
+    itemDetected: {
+      type: 'string',
+      description: 'Short name of the main object visible in the camera frame (2-5 words).',
+    },
+    verdict: {
+      type: 'string',
+      enum: ['Reuse', 'Repair', 'Donate', 'Recycle', 'Dispose'],
+      description:
+        'Single best sustainability action for this item. Use Dispose if it cannot be reused, repaired, donated, or recycled.',
+    },
+    canDonate: {
+      type: 'boolean',
+      description:
+        'True ONLY if the item is clean, functional, safe, and suitable to donate to someone else. False if broken, unsafe, heavily worn, or trash/recyclable only.',
+    },
+    canRecycle: {
+      type: 'boolean',
+      description:
+        'True if the item can be recycled through standard or specialized recycling. False if it is non-recyclable waste, contaminated, or cannot be recycled.',
+    },
+    confidence: {
+      type: 'string',
+      enum: ['High', 'Medium', 'Low'],
+    },
+    spokenResponse: {
+      type: 'string',
+      description:
+        'Warm, conversational 2-3 sentence spoken answer for a live video call explaining the verdict and why.',
+    },
+    quickTips: {
+      type: 'array',
+      items: { type: 'string' },
+      description: '2-3 short, practical next steps for the user.',
+    },
+  },
+  required: [
+    'itemDetected',
+    'verdict',
+    'canDonate',
+    'canRecycle',
+    'confidence',
+    'spokenResponse',
+    'quickTips',
+  ],
+};
+
+const VALID_LIVE_VERDICTS: LiveVerdict[] = ['Reuse', 'Repair', 'Donate', 'Recycle', 'Dispose'];
+
+export async function analyseLiveVideoFrame({
+  base64,
+  mimeType = 'image/jpeg',
+  userQuestion,
+}: {
+  base64: string;
+  mimeType?: string;
+  userQuestion?: string;
+}): Promise<LiveCallAssessment> {
+  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY || LOCAL_GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('MISSING_API_KEY');
+  }
+
+  const questionPart = userQuestion?.trim()
+    ? ` The user is asking: "${userQuestion.trim()}". Answer their question directly.`
+    : '';
+
+  const prompt =
+    'You are ReLife AI on a real-time video call with a user holding up an item to their phone camera. ' +
+    'Inspect the live video frame and decide whether the item is best suited to Reuse, Repair, Donate, or Recycle. ' +
+    'Respond naturally and warmly as if speaking on a video call (2-3 short sentences in spokenResponse), plus 2-3 brief actionable quickTips.' +
+    questionPart +
+    ' Return JSON matching the requested schema.';
+
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+      'Api-Revision': '2026-05-20',
+    },
+    body: JSON.stringify({
+      model: 'gemini-4-hydrogen',
+      input: [
+        { type: 'text', text: prompt },
+        {
+          type: 'image',
+          data: base64,
+          mime_type: mimeType,
+        },
+      ],
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: LIVE_CALL_SCHEMA,
+      },
+    }),
+  });
+
+  const payload = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const errMsg =
+      (payload &&
+        typeof payload === 'object' &&
+        'error' in payload &&
+        payload.error &&
+        typeof payload.error === 'object' &&
+        'message' in payload.error &&
+        typeof payload.error.message === 'string' &&
+        payload.error.message) ||
+      `Gemini API request failed (${response.status})`;
+    throw new Error(errMsg);
+  }
+
+  const outputText = extractTextFromInteraction(payload);
+  if (!outputText) {
+    throw new Error('AI could not see the frame clearly. Try pointing at the item in better light.');
+  }
+
+  const parsed = JSON.parse(outputText) as Record<string, unknown>;
+  const rawVerdict = parsed.verdict;
+  const verdict: LiveVerdict =
+    typeof rawVerdict === 'string' && VALID_LIVE_VERDICTS.includes(rawVerdict as LiveVerdict)
+      ? (rawVerdict as LiveVerdict)
+      : 'Donate';
+
+  const rawConf = parsed.confidence;
+  const confidence: 'High' | 'Medium' | 'Low' =
+    rawConf === 'High' || rawConf === 'Medium' || rawConf === 'Low' ? rawConf : 'Medium';
+
+  const quickTips = Array.isArray(parsed.quickTips)
+    ? parsed.quickTips.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 3)
+    : [];
+
+  const canDonate =
+    typeof parsed.canDonate === 'boolean'
+      ? parsed.canDonate
+      : verdict === 'Donate' || verdict === 'Reuse';
+
+  const canRecycle =
+    typeof parsed.canRecycle === 'boolean' ? parsed.canRecycle : verdict !== 'Dispose';
+
+  return {
+    itemDetected:
+      typeof parsed.itemDetected === 'string' && parsed.itemDetected.trim()
+        ? parsed.itemDetected.trim()
+        : 'Item in view',
+    verdict,
+    canDonate,
+    canRecycle,
+    confidence,
+    spokenResponse:
+      typeof parsed.spokenResponse === 'string' && parsed.spokenResponse.trim()
+        ? parsed.spokenResponse.trim()
+        : `This item looks like a good candidate to ${verdict.toLowerCase()}.`,
+    quickTips,
+  };
+}

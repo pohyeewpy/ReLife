@@ -8,7 +8,7 @@ import { useReLifeStore } from '@/context/relife-store';
 
 export function RelifeHeader() {
   const router = useRouter();
-  const { currentUser, openAuthModal } = useReLifeStore();
+  const { currentUser, openAuthModal, signOut } = useReLifeStore();
 
   const handleAuthPress = () => {
     if (currentUser) {
@@ -19,6 +19,11 @@ export function RelifeHeader() {
       defaultAccountType: 'user',
       reason: 'Sign up or log in to share items or request items for your organisation.',
     });
+  };
+
+  const handleLogout = () => {
+    signOut();
+    router.replace('/');
   };
 
   return (
@@ -35,11 +40,13 @@ export function RelifeHeader() {
       </Pressable>
 
       <View style={styles.rightActions}>
-        <Pressable
-          onPress={() => router.navigate('/needs')}
-          style={({ pressed }) => [styles.navLink, pressed && styles.pressed]}>
-          <Text style={styles.navLinkText}>Needs</Text>
-        </Pressable>
+        {currentUser ? (
+          <Pressable
+            onPress={() => router.navigate('/needs')}
+            style={({ pressed }) => [styles.navLink, pressed && styles.pressed]}>
+            <Text style={styles.navLinkText}>Needs</Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
           onPress={handleAuthPress}
@@ -56,6 +63,16 @@ export function RelifeHeader() {
             <Text style={styles.authPillText}>Sign in</Text>
           )}
         </Pressable>
+
+        {currentUser ? (
+          <Pressable
+            onPress={handleLogout}
+            accessibilityLabel="Log out"
+            style={({ pressed }) => [styles.logoutPill, pressed && styles.pressed]}>
+            <Ionicons name="log-out-outline" size={15} color={Palette.danger} />
+            <Text style={styles.logoutPillText}>Log out</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -84,7 +101,7 @@ const styles = StyleSheet.create({
   rightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 10,
   },
   navLink: {
     paddingVertical: 4,
@@ -114,5 +131,19 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  logoutPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Palette.dangerBg,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  logoutPillText: {
+    color: Palette.danger,
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

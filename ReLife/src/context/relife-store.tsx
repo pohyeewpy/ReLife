@@ -37,6 +37,102 @@ export type ItemCondition = 'Like New' | 'Good' | 'Fair';
 
 export type ItemIntent = 'Reuse' | 'Repair' | 'Donate' | 'Recycle';
 
+export type RequestCategoryName =
+  | 'Furniture'
+  | 'Clean Clothes'
+  | 'Working Home Appliances'
+  | 'Books'
+  | 'Toys'
+  | 'Bedding & Linens'
+  | 'Kitchenware'
+  | 'Care & Mobility Aids';
+
+export type RequestUrgency = 'Low' | 'Medium' | 'High';
+
+export interface RequestCategoryOption {
+  id: string;
+  name: RequestCategoryName;
+  icon: string;
+  suggestions: string[];
+}
+
+export const REQUEST_CATEGORY_CATALOG: RequestCategoryOption[] = [
+  {
+    id: 'furniture',
+    name: 'Furniture',
+    icon: 'bed-outline',
+    suggestions: ['Sofa', 'Chairs', 'Dining Table', 'Study Desk', 'Bookshelf', 'Cabinet'],
+  },
+  {
+    id: 'clothes',
+    name: 'Clean Clothes',
+    icon: 'shirt-outline',
+    suggestions: ['Adult Clothing', "Children's Clothing", 'Winter Coats', 'Shoes', 'Uniforms'],
+  },
+  {
+    id: 'appliances',
+    name: 'Working Home Appliances',
+    icon: 'flash-outline',
+    suggestions: ['Standing Fan', 'Rice Cooker', 'Microwave', 'Electric Kettle', 'Washing Machine'],
+  },
+  {
+    id: 'books',
+    name: 'Books',
+    icon: 'book-outline',
+    suggestions: ["Children's Storybooks", 'School Textbooks', 'Novels', 'Activity Books'],
+  },
+  {
+    id: 'toys',
+    name: 'Toys',
+    icon: 'game-controller-outline',
+    suggestions: ['Educational Toys', 'Board Games', 'Building Blocks', 'Plush Toys', 'Bicycles'],
+  },
+  {
+    id: 'bedding',
+    name: 'Bedding & Linens',
+    icon: 'layers-outline',
+    suggestions: ['Blankets', 'Bed Sheets', 'Pillows', 'Towels'],
+  },
+  {
+    id: 'kitchenware',
+    name: 'Kitchenware',
+    icon: 'restaurant-outline',
+    suggestions: ['Plates & Bowls', 'Pots & Pans', 'Cutlery Sets', 'Food Containers'],
+  },
+  {
+    id: 'care',
+    name: 'Care & Mobility Aids',
+    icon: 'medkit-outline',
+    suggestions: ['Wheelchair', 'Walking Cane', 'Walker', 'First Aid Supplies'],
+  },
+];
+
+export interface CategoryItemRequest {
+  id: string;
+  requesterName: string;
+  requesterType: AccountType;
+  title: string;
+  categories: RequestCategoryName[];
+  specificItems: string[];
+  urgency: RequestUrgency;
+  preferredCondition: string;
+  location: string;
+  notes: string;
+  status: 'open' | 'fulfilled';
+  createdAt: string;
+}
+
+export interface CreateCategoryRequestInput {
+  title: string;
+  categories: RequestCategoryName[];
+  specificItems: string[];
+  urgency: RequestUrgency;
+  preferredCondition: string;
+  location: string;
+  notes: string;
+  requesterOverride?: AuthUser;
+}
+
 export interface ReLifeItem {
   id: string;
   title: string;
@@ -62,7 +158,7 @@ export interface ReLifeRequest {
   requesterType: AccountType;
   message: string;
   isAutoMatch?: boolean;
-  status: 'pending' | 'approved' | 'declined';
+  status: 'pending' | 'approved' | 'declined' | 'cancelled';
   createdAt: string;
 }
 
@@ -167,6 +263,7 @@ interface ReLifeContextValue {
   setAutoSaveEnabled: (enabled: boolean) => void;
   upsertSavedHistory: (input: SaveHistoryInput) => SavedHistoryEntry;
   deleteSavedHistory: (id: string) => void;
+  categoryRequests: CategoryItemRequest[];
   selectedIntent: ItemIntent;
   setSelectedIntent: (intent: ItemIntent) => void;
   addItem: (input: AddItemInput) => { item: ReLifeItem; matchedOrgName: string | null };
@@ -175,6 +272,11 @@ interface ReLifeContextValue {
   createRequest: (itemId: string, message: string, requesterOverride?: AuthUser) => boolean;
   deleteRequest: (requestId: string) => void;
   updateRequestStatus: (requestId: string, status: 'approved' | 'declined') => void;
+  updateRequestMessage: (requestId: string, message: string) => void;
+  cancelRequest: (requestId: string) => void;
+  createCategoryRequest: (input: CreateCategoryRequestInput) => CategoryItemRequest;
+  toggleCategoryRequestStatus: (id: string) => void;
+  deleteCategoryRequest: (id: string) => void;
 }
 
 const INITIAL_ITEMS: ReLifeItem[] = [
@@ -268,6 +370,51 @@ const INITIAL_USERS: StoredUserRecord[] = [
   },
 ];
 
+const INITIAL_REQUESTS: ReLifeRequest[] = [
+  {
+    id: 'req-sample-1',
+    itemId: 'item-1',
+    itemTitle: 'Wooden Study Desk',
+    requesterName: 'Elderly Home 123',
+    requesterEmail: 'elderlyhome123@example.com',
+    requesterType: 'organisation',
+    message: 'Can pick up this Saturday morning between 10am–12pm.',
+    status: 'pending',
+    createdAt: '2026-12-04T10:15:00.000Z',
+  },
+];
+
+const INITIAL_CATEGORY_REQUESTS: CategoryItemRequest[] = [
+  {
+    id: 'catreq-1',
+    requesterName: 'Elderly Home 123',
+    requesterType: 'organisation',
+    title: 'Living Room Seating Needed',
+    categories: ['Furniture'],
+    specificItems: ['Sofa', 'Chairs'],
+    urgency: 'High',
+    preferredCondition: 'Good / Working',
+    location: '123 Silver Oak Ave, North District',
+    notes: 'Looking for comfortable sofas and sturdy chairs with armrests for residents.',
+    status: 'open',
+    createdAt: '2026-12-01T09:00:00.000Z',
+  },
+  {
+    id: 'catreq-2',
+    requesterName: 'Orphanage ABC',
+    requesterType: 'organisation',
+    title: 'Reading Corner & Playroom Items',
+    categories: ['Books', 'Toys'],
+    specificItems: ["Children's Storybooks", 'Educational Toys', 'Board Games'],
+    urgency: 'Medium',
+    preferredCondition: 'Clean & Complete',
+    location: '45 Sunshine Rd, Central Park Area',
+    notes: 'Collecting age-appropriate books and toys for children aged 4–12.',
+    status: 'open',
+    createdAt: '2026-12-03T14:30:00.000Z',
+  },
+];
+
 const ReLifeContext = createContext<ReLifeContextValue | null>(null);
 
 function toAuthUser(record: StoredUserRecord): AuthUser {
@@ -284,8 +431,11 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
   const [users, setUsers] = useState<StoredUserRecord[]>(INITIAL_USERS);
   const [activeSessionEmail, setActiveSessionEmail] = useState<string | null>(null);
   const [items, setItems] = useState<ReLifeItem[]>(INITIAL_ITEMS);
-  const [requests, setRequests] = useState<ReLifeRequest[]>([]);
+  const [requests, setRequests] = useState<ReLifeRequest[]>(INITIAL_REQUESTS);
   const [orgNeeds, setOrgNeeds] = useState<OrganisationNeed[]>(INITIAL_ORG_NEEDS);
+  const [categoryRequests, setCategoryRequests] = useState<CategoryItemRequest[]>(
+    INITIAL_CATEGORY_REQUESTS
+  );
   const [savedHistoryByEmail, setSavedHistoryByEmail] = useState<
     Record<string, SavedHistoryEntry[]>
   >({});
@@ -660,6 +810,56 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
     [currentUser]
   );
 
+  const updateRequestMessage = useCallback((requestId: string, message: string) => {
+    setRequests((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, message: message.trim() } : r))
+    );
+  }, []);
+
+  const cancelRequest = useCallback((requestId: string) => {
+    setRequests((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, status: 'cancelled' } : r))
+    );
+  }, []);
+
+  const createCategoryRequest = useCallback(
+    (input: CreateCategoryRequestInput): CategoryItemRequest => {
+      const actor = input.requesterOverride ?? currentUser;
+      const cleanTitle =
+        input.title.trim() || `${input.categories.join(' & ')} Needed`;
+
+      const nextReq: CategoryItemRequest = {
+        id: `catreq-${Date.now()}`,
+        requesterName: actor?.name ?? 'Community Requester',
+        requesterType: actor?.accountType ?? accountType,
+        title: cleanTitle,
+        categories: input.categories,
+        specificItems: input.specificItems,
+        urgency: input.urgency,
+        preferredCondition: input.preferredCondition,
+        location: input.location.trim(),
+        notes: input.notes.trim(),
+        status: 'open',
+        createdAt: new Date().toISOString(),
+      };
+      setCategoryRequests((prev) => [nextReq, ...prev]);
+      return nextReq;
+    },
+    [currentUser, accountType]
+  );
+
+  const toggleCategoryRequestStatus = useCallback((id: string) => {
+    setCategoryRequests((prev) =>
+      prev.map((r) =>
+        r.id === id ? { ...r, status: r.status === 'open' ? 'fulfilled' : 'open' } : r
+      )
+    );
+  }, []);
+
+  const deleteCategoryRequest = useCallback((id: string) => {
+    setCategoryRequests((prev) => prev.filter((r) => r.id !== id));
+  }, []);
+
   const value = useMemo(
     () => ({
       dbLoaded,
@@ -684,6 +884,7 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
       setAutoSaveEnabled,
       upsertSavedHistory,
       deleteSavedHistory,
+      categoryRequests,
       selectedIntent,
       setSelectedIntent,
       addItem,
@@ -692,6 +893,11 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
       createRequest,
       deleteRequest,
       updateRequestStatus,
+      updateRequestMessage,
+      cancelRequest,
+      createCategoryRequest,
+      toggleCategoryRequestStatus,
+      deleteCategoryRequest,
     }),
     [
       dbLoaded,
@@ -715,6 +921,7 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
       autoSaveEnabled,
       upsertSavedHistory,
       deleteSavedHistory,
+      categoryRequests,
       selectedIntent,
       addItem,
       updateItem,
@@ -722,6 +929,11 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
       createRequest,
       deleteRequest,
       updateRequestStatus,
+      updateRequestMessage,
+      cancelRequest,
+      createCategoryRequest,
+      toggleCategoryRequestStatus,
+      deleteCategoryRequest,
     ]
   );
 
