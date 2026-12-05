@@ -1,4 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -207,8 +208,15 @@ export default function HomeScreen() {
               <Text style={styles.emptyText}>Nothing listed yet &mdash; be the first.</Text>
             ) : (
               <View style={styles.cardList}>
-                {availableItems.slice(0, 4).map((item) => (
+                {availableItems.slice(0, 8).map((item) => (
                   <View key={item.id} style={styles.card}>
+                    {item.photoUri ? (
+                      <Image
+                        source={{ uri: item.photoUri }}
+                        style={styles.cardThumb}
+                        contentFit="cover"
+                      />
+                    ) : null}
                     <View style={styles.cardRowTop}>
                       <View style={[styles.statusBadge, styles.badgeMint]}>
                         <Text style={[styles.statusBadgeText, { color: Palette.ink }]}>
@@ -431,6 +439,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     gap: 6,
+  },
+  cardThumb: {
+    width: '100%',
+    height: 150,
+    borderRadius: 10,
+    marginBottom: 4,
   },
   cardRowTop: {
     flexDirection: 'row',

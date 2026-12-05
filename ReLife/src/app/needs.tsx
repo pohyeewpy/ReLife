@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -215,6 +216,13 @@ export default function NeedsScreen() {
                 <View style={styles.cardList}>
                   {availableItems.map((item) => (
                     <View key={item.id} style={styles.card}>
+                      {item.photoUri ? (
+                        <Image
+                          source={{ uri: item.photoUri }}
+                          style={styles.cardThumb}
+                          contentFit="cover"
+                        />
+                      ) : null}
                       <View style={styles.cardTop}>
                         <View style={styles.mintBadge}>
                           <Text style={styles.mintBadgeText}>{item.intent}</Text>
@@ -664,6 +672,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     gap: 6,
+  },
+  cardThumb: {
+    width: '100%',
+    height: 150,
+    borderRadius: 10,
+    marginBottom: 4,
   },
   cardTop: {
     flexDirection: 'row',

@@ -480,7 +480,10 @@ export default function GiveScreen() {
   }
 
   const myPublishedItems = items.filter(
-    (item) => item.intent === 'Donate' && item.publisherEmail === currentUser.email
+    (item) =>
+      item.intent === 'Donate' &&
+      (item.publisherEmail?.toLowerCase() === currentUser.email.toLowerCase() ||
+        (!item.publisherEmail && item.publisherName === currentUser.name))
   );
   const myItemIds = new Set(myPublishedItems.map((i) => i.id));
   const incomingRequests = requests
@@ -1173,93 +1176,7 @@ export default function GiveScreen() {
             </View>
           ) : (
             <View style={styles.manageSection}>
-              <View style={styles.autoSaveCard}>
-                <View style={styles.autoSaveTextWrap}>
-                  <Text style={styles.autoSaveTitle}>Auto-save scans &amp; drafts</Text>
-                  <Text style={styles.autoSaveSub}>
-                    Automatically save your Gemini report &amp; progress if you step away.
-                  </Text>
-                </View>
-                <Switch
-                  value={autoSaveEnabled}
-                  onValueChange={setAutoSaveEnabled}
-                  trackColor={{ false: Palette.border, true: Palette.mintLeaf }}
-                  thumbColor={autoSaveEnabled ? Palette.seaweed : Palette.white}
-                />
-              </View>
-
               <Text style={styles.sectionHeading}>
-                Saved Drafts &amp; Reports ({savedHistory.length})
-              </Text>
-
-              {savedHistory.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <Text style={styles.emptyText}>
-                    No saved drafts yet. Snap an item or tap &ldquo;Save for Later&rdquo; to
-                    pick up right where you left off.
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.cardList}>
-                  {savedHistory.map((entry) => (
-                    <View key={entry.id} style={styles.card}>
-                      {entry.photoUri ? (
-                        <Image
-                          source={{ uri: entry.photoUri }}
-                          style={styles.cardThumb}
-                          contentFit="cover"
-                        />
-                      ) : null}
-                      <View style={styles.cardTop}>
-                        <View
-                          style={[
-                            styles.badge,
-                            entry.savedMode === 'auto' ? styles.badgeTeal : styles.badgeMint,
-                          ]}>
-                          <Text style={styles.badgeText}>
-                            {entry.savedMode === 'auto' ? 'Auto-saved' : 'Saved'}
-                          </Text>
-                        </View>
-                        <Text style={styles.metaText}>
-                          {entry.intent} &middot; {entry.category}
-                        </Text>
-                      </View>
-                      <Text style={styles.cardTitle}>{entry.title}</Text>
-                      {entry.description ? (
-                        <Text style={styles.description} numberOfLines={2}>
-                          {entry.description}
-                        </Text>
-                      ) : null}
-                      <Text style={styles.metaText}>
-                        Last saved {new Date(entry.updatedAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </Text>
-                      <View style={styles.actionRow}>
-                        <Pressable
-                          onPress={() => handleResumeSaved(entry)}
-                          style={({ pressed }) => [
-                            styles.approveBtn,
-                            pressed && styles.pressed,
-                          ]}>
-                          <Text style={styles.approveBtnText}>Continue &rarr;</Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => deleteSavedHistory(entry.id)}
-                          style={({ pressed }) => [
-                            styles.removeBtn,
-                            pressed && styles.pressed,
-                          ]}>
-                          <Text style={styles.removeBtnText}>Delete</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-
-              <Text style={[styles.sectionHeading, { marginTop: 10 }]}>
                 My Published Donations ({myPublishedItems.length})
               </Text>
 
@@ -1348,6 +1265,92 @@ export default function GiveScreen() {
                             <Text style={styles.removeBtnText}>Delete</Text>
                           </Pressable>
                         </View>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              <View style={[styles.autoSaveCard, { marginTop: 10 }]}>
+                <View style={styles.autoSaveTextWrap}>
+                  <Text style={styles.autoSaveTitle}>Auto-save scans &amp; drafts</Text>
+                  <Text style={styles.autoSaveSub}>
+                    Automatically save your Gemini report &amp; progress if you step away.
+                  </Text>
+                </View>
+                <Switch
+                  value={autoSaveEnabled}
+                  onValueChange={setAutoSaveEnabled}
+                  trackColor={{ false: Palette.border, true: Palette.mintLeaf }}
+                  thumbColor={autoSaveEnabled ? Palette.seaweed : Palette.white}
+                />
+              </View>
+
+              <Text style={styles.sectionHeading}>
+                Saved Drafts &amp; Reports ({savedHistory.length})
+              </Text>
+
+              {savedHistory.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.emptyText}>
+                    No saved drafts yet. Snap an item or tap &ldquo;Save for Later&rdquo; to
+                    pick up right where you left off.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.cardList}>
+                  {savedHistory.map((entry) => (
+                    <View key={entry.id} style={styles.card}>
+                      {entry.photoUri ? (
+                        <Image
+                          source={{ uri: entry.photoUri }}
+                          style={styles.cardThumb}
+                          contentFit="cover"
+                        />
+                      ) : null}
+                      <View style={styles.cardTop}>
+                        <View
+                          style={[
+                            styles.badge,
+                            entry.savedMode === 'auto' ? styles.badgeTeal : styles.badgeMint,
+                          ]}>
+                          <Text style={styles.badgeText}>
+                            {entry.savedMode === 'auto' ? 'Auto-saved' : 'Saved'}
+                          </Text>
+                        </View>
+                        <Text style={styles.metaText}>
+                          {entry.intent} &middot; {entry.category}
+                        </Text>
+                      </View>
+                      <Text style={styles.cardTitle}>{entry.title}</Text>
+                      {entry.description ? (
+                        <Text style={styles.description} numberOfLines={2}>
+                          {entry.description}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.metaText}>
+                        Last saved {new Date(entry.updatedAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </Text>
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          onPress={() => handleResumeSaved(entry)}
+                          style={({ pressed }) => [
+                            styles.approveBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <Text style={styles.approveBtnText}>Continue &rarr;</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => deleteSavedHistory(entry.id)}
+                          style={({ pressed }) => [
+                            styles.removeBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <Text style={styles.removeBtnText}>Delete</Text>
+                        </Pressable>
                       </View>
                     </View>
                   ))}
