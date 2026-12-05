@@ -35,6 +35,15 @@
   border-radius: 7px;
   font-family: inherit;
   font-size: 0.95rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: 2px solid var(--light-sea-green);
+  border-color: var(--seaweed);
 }
 
 .form-actions {
