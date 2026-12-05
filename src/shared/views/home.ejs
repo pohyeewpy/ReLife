@@ -1,58 +1,60 @@
 <%- include('partials/head') %>
 
 <section class="home-hero">
-  <div class="hero-pill">
-    <svg class="hero-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-    </svg>
-    <span>Snap it. Share it. Give it a second life.</span>
-  </div>
-
-  <h1 class="hero-title">
-    Every unwanted thing deserves a <em>second life.</em>
-  </h1>
-
-  <p class="hero-subtitle">
-    Publish an item and ReLife connects it with people who can reuse, repair, donate, recycle &mdash; or pass it on to neighbours and groups asking for it.
-  </p>
-
-  <div class="hero-cta-group">
-    <a href="/publisher/new" class="pill-btn pill-btn-primary">
-      <svg class="pill-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-        <circle cx="12" cy="13" r="3" />
+  <div class="home-hero-inner">
+    <div class="hero-pill">
+      <svg class="hero-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
       </svg>
-      <span>Give an item</span>
-    </a>
+      <span>Snap it. We'll fill in the rest.</span>
+    </div>
 
-    <a href="/requester" class="pill-btn pill-btn-secondary">
-      <svg class="pill-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16" />
-        <path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
-        <path d="m2 15 6 6" />
-        <path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z" />
-      </svg>
-      <span>See what's available</span>
-    </a>
-  </div>
+    <h1 class="hero-title">
+      Every unwanted thing deserves a <em>second life.</em>
+    </h1>
 
-  <div class="intent-pills" aria-label="Ways to give items a second life">
-    <a href="/publisher/new" class="intent-pill intent-pill-seaweed">Reuse</a>
-    <a href="/publisher/new" class="intent-pill intent-pill-light-sea">Repair</a>
-    <a href="/publisher/new" class="intent-pill intent-pill-mint">Donate</a>
-    <a href="/requester" class="intent-pill intent-pill-outline-seaweed">Recycle</a>
-    <a href="/requester" class="intent-pill intent-pill-outline-light-sea">Give to the needy</a>
+    <p class="hero-subtitle">
+      Photograph an item and ReLife suggests whether to reuse, repair, donate, recycle &mdash; or pass it on to orphanages and shelters asking for it.
+    </p>
+
+    <div class="hero-cta-group">
+      <a href="/publisher/new" class="pill-btn pill-btn-primary">
+        <svg class="pill-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+          <circle cx="12" cy="13" r="3" />
+        </svg>
+        <span>Give an item</span>
+      </a>
+
+      <a href="/requester" class="pill-btn pill-btn-secondary">
+        <svg class="pill-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16" />
+          <path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
+          <path d="m2 15 6 6" />
+          <path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z" />
+        </svg>
+        <span>See what's needed</span>
+      </a>
+    </div>
+
+    <div class="intent-pills" aria-label="Ways to give items a second life">
+      <a href="/publisher/new" class="intent-pill intent-pill-seaweed">Reuse</a>
+      <a href="/publisher/new" class="intent-pill intent-pill-light-sea">Repair</a>
+      <a href="/publisher/new" class="intent-pill intent-pill-mint">Donate</a>
+      <a href="/requester" class="intent-pill intent-pill-outline-seaweed">Recycle</a>
+      <a href="/requester" class="intent-pill intent-pill-outline-light-sea">Give to the needy</a>
+    </div>
   </div>
 </section>
 
 <section class="home-section">
   <div class="home-section-header">
-    <h2>Community requests</h2>
-    <a href="/requester/my-requests" class="section-link">All requests &rarr;</a>
+    <h2>Organisations need</h2>
+    <a href="/requester/my-requests" class="section-link">All needs &rarr;</a>
   </div>
 
   <% if (requests.length === 0) { %>
-    <p class="home-empty-text">No requests yet</p>
+    <p class="home-empty-text">No requests yet.</p>
   <% } else { %>
     <div class="request-list">
       <% requests.forEach((request) => { %>
@@ -75,12 +77,11 @@
 
 <section class="home-section">
   <div class="home-section-header">
-    <h2>Available items</h2>
-    <a href="/requester" class="section-link">All items &rarr;</a>
+    <h2>Recently given</h2>
   </div>
 
   <% if (items.length === 0) { %>
-    <p class="home-empty-text">No items available yet</p>
+    <p class="home-empty-text">Nothing listed yet &mdash; be the first.</p>
   <% } else { %>
     <div class="item-grid">
       <% items.forEach((item) => { %>

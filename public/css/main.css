@@ -41,7 +41,7 @@ a {
 
 .navbar {
   background: var(--surface);
-  border-bottom: 2px solid var(--mint-leaf);
+  border-bottom: 1px solid rgba(89, 201, 165, 0.25);
   position: sticky;
   top: 0;
   z-index: 10;
