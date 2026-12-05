@@ -51,53 +51,140 @@ export default function HomeScreen() {
           end={{ x: 0.9, y: 0.95 }}
           style={styles.heroGradient}>
           <View style={styles.heroInner}>
-            <View style={styles.eyebrowPill}>
-              <Ionicons name="heart-outline" size={14} color={Palette.seaweed} />
-              <Text style={styles.eyebrowText}>Request what your community needs.</Text>
-            </View>
+            {!currentUser ? (
+              <>
+                <View style={styles.eyebrowPill}>
+                  <Ionicons name="sparkles-outline" size={14} color={Palette.seaweed} />
+                  <Text style={styles.eyebrowText}>Give items a second life</Text>
+                </View>
 
-            <Text style={styles.heroTitle}>
-              Get the items that matter{' '}
-              <Text style={styles.heroTitleAccent}>most.</Text>
-            </Text>
+                <Text style={styles.heroTitle}>
+                  Welcome to <Text style={styles.heroTitleAccent}>ReLife.</Text>
+                </Text>
 
-            <Text style={styles.heroSubtitle}>
-              Share the categories your household or organisation needs &mdash; from furniture and
-              clean clothes to books, toys, and working appliances &mdash; so generous donors can
-              reach you directly.
-            </Text>
+                <Text style={styles.heroSubtitle}>
+                  Connect generous donors with households, elderly homes, orphanages, and
+                  community groups. Sign in to request needed items by category or share pre-loved
+                  items with people who need them.
+                </Text>
 
-            <View style={styles.ctaGroup}>
-              <Pressable
-                onPress={handleRequestCategoryPress}
-                style={({ pressed }) => [
-                  styles.pillBtn,
-                  styles.pillBtnPrimary,
-                  pressed && styles.pressed,
-                ]}>
-                <Ionicons name="add-circle-outline" size={18} color={Palette.white} />
-                <Text style={styles.pillBtnPrimaryText}>Request items by category</Text>
-              </Pressable>
+                <View style={styles.ctaGroup}>
+                  <Pressable
+                    onPress={() =>
+                      openAuthModal({
+                        defaultAccountType: 'organisation',
+                        reason:
+                          'Log in or create an account to request items or share pre-loved items.',
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnPrimary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="log-in-outline" size={18} color={Palette.white} />
+                    <Text style={styles.pillBtnPrimaryText}>Sign in / Create account</Text>
+                  </Pressable>
 
-              <Pressable
-                onPress={() => router.navigate('/needs')}
-                style={({ pressed }) => [
-                  styles.pillBtn,
-                  styles.pillBtnSecondary,
-                  pressed && styles.pressed,
-                ]}>
-                <MaterialCommunityIcons
-                  name="hand-heart-outline"
-                  size={18}
-                  color={Palette.ink}
-                />
-                <Text style={styles.pillBtnSecondaryText}>Browse &amp; manage needs</Text>
-              </Pressable>
-            </View>
+                  <Pressable
+                    onPress={() => router.navigate('/needs')}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnSecondary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <MaterialCommunityIcons
+                      name="hand-heart-outline"
+                      size={18}
+                      color={Palette.ink}
+                    />
+                    <Text style={styles.pillBtnSecondaryText}>Explore community needs</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.eyebrowPill}>
+                  <Ionicons name="heart-outline" size={14} color={Palette.seaweed} />
+                  <Text style={styles.eyebrowText}>
+                    Welcome back, {currentUser.name.split(' ')[0]}
+                  </Text>
+                </View>
+
+                <Text style={styles.heroTitle}>
+                  Get the items that matter{' '}
+                  <Text style={styles.heroTitleAccent}>most.</Text>
+                </Text>
+
+                <Text style={styles.heroSubtitle}>
+                  Share the categories your household or organisation needs &mdash; from furniture
+                  and clean clothes to books, toys, and working appliances &mdash; so generous
+                  donors can reach you directly.
+                </Text>
+
+                <View style={styles.ctaGroup}>
+                  <Pressable
+                    onPress={handleRequestCategoryPress}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnPrimary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="add-circle-outline" size={18} color={Palette.white} />
+                    <Text style={styles.pillBtnPrimaryText}>Request items by category</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => router.navigate('/needs')}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnSecondary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <MaterialCommunityIcons
+                      name="hand-heart-outline"
+                      size={18}
+                      color={Palette.ink}
+                    />
+                    <Text style={styles.pillBtnSecondaryText}>Browse &amp; manage needs</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
           </View>
         </LinearGradient>
 
         <View style={styles.sectionsContainer}>
+          {!currentUser ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>How ReLife works</Text>
+              <View style={styles.cardList}>
+                <View style={styles.card}>
+                  <View style={styles.cardRowTop}>
+                    <Text style={styles.cardTitle}>For Requesters &amp; Organisations</Text>
+                    <Ionicons name="heart-outline" size={20} color={Palette.seaweed} />
+                  </View>
+                  <Text style={styles.cardDescription}>
+                    Post the generic item categories you need &mdash; such as furniture, clean
+                    clothes, books, toys, or working appliances &mdash; and track every request in
+                    one place.
+                  </Text>
+                </View>
+
+                <View style={styles.card}>
+                  <View style={styles.cardRowTop}>
+                    <Text style={styles.cardTitle}>For Donors &amp; Individuals</Text>
+                    <Ionicons name="gift-outline" size={20} color={Palette.seaweed} />
+                  </View>
+                  <Text style={styles.cardDescription}>
+                    Give pre-loved items a meaningful second life by matching them directly with
+                    elderly homes, orphanages, and families asking for them.
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Organisations need</Text>
