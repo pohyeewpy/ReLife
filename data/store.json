@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "id": "item-1",
+      "title": "Wooden Study Desk",
+      "category": "Furniture",
+      "condition": "Good",
+      "location": "North District",
+      "description": "Sturdy oak desk, minor scratches on the surface. Great for students.",
+      "publisherName": "Alex (Publisher)",
+      "status": "available",
+      "createdAt": "2026-12-01T09:00:00.000Z"
+    },
+    {
+      "id": "item-2",
+      "title": "Children's Bicycle (20-inch)",
+      "category": "Sports & Outdoors",
+      "condition": "Like New",
+      "location": "Central Park Area",
+      "description": "Outgrown by my kid. Brakes and tires recently checked.",
+      "publisherName": "Alex (Publisher)",
+      "status": "available",
+      "createdAt": "2026-12-03T14:30:00.000Z"
+    }
+  ],
+  "requests": []
+}

@@ -1,0 +1,78 @@
+<%- include('partials/head') %>
+
+<div class="page-header">
+  <div>
+    <h1>Publisher Dashboard</h1>
+    <p class="subtitle">Manage your published items and review incoming requests.</p>
+  </div>
+  <a href="/publisher/new" class="btn btn-primary">+ Publish New Item</a>
+</div>
+
+<section class="section">
+  <h2>Your Published Items (<%= items.length %>)</h2>
+  <% if (items.length === 0) { %>
+    <div class="empty-state">
+      <p>No items published yet.</p>
+      <a href="/publisher/new" class="btn btn-primary">Publish Your First Item</a>
+    </div>
+  <% } else { %>
+    <div class="item-grid">
+      <% items.forEach((item) => { %>
+        <article class="card item-card">
+          <div class="card-top">
+            <span class="badge <%= item.status === 'available' ? 'badge-green' : 'badge-gray' %>">
+              <%= item.status %>
+            </span>
+            <span class="meta"><%= item.category %></span>
+          </div>
+          <h3><%= item.title %></h3>
+          <p class="description"><%= item.description || 'No description provided.' %></p>
+          <p class="meta">Condition: <strong><%= item.condition %></strong> · Location: <%= item.location || 'N/A' %></p>
+          <div class="card-actions">
+            <form action="/publisher/items/<%= item.id %>/delete" method="POST" onsubmit="return confirm('Remove this item?');">
+              <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+            </form>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<section class="section">
+  <h2>Incoming Requests (<%= requests.length %>)</h2>
+  <% if (requests.length === 0) { %>
+    <div class="empty-state">
+      <p>No requests received yet. Switch to Requester to test requesting an item.</p>
+    </div>
+  <% } else { %>
+    <div class="request-list">
+      <% requests.forEach((request) => { %>
+        <div class="card request-row">
+          <div>
+            <h3><%= request.itemTitle %></h3>
+            <p class="meta">Requested by <strong><%= request.requesterName %></strong></p>
+            <% if (request.message) { %>
+              <p class="request-msg">"<%= request.message %>"</p>
+            <% } %>
+          </div>
+          <div class="request-actions">
+            <span class="badge badge-<%= request.status === 'approved' ? 'green' : request.status === 'declined' ? 'red' : 'blue' %>">
+              <%= request.status %>
+            </span>
+            <% if (request.status === 'pending') { %>
+              <form action="/publisher/requests/<%= request.id %>/approve" method="POST">
+                <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+              </form>
+              <form action="/publisher/requests/<%= request.id %>/decline" method="POST">
+                <button type="submit" class="btn btn-outline btn-sm">Decline</button>
+              </form>
+            <% } %>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

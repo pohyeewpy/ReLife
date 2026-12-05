@@ -1,0 +1,17 @@
+<header class="navbar">
+  <div class="navbar-inner">
+    <a href="/" class="brand">ReLife</a>
+
+    <nav class="nav-links">
+      <a href="/" class="<%= currentPath === '/' ? 'active' : '' %>">Home</a>
+      <a href="/publisher" class="<%= currentPath.startsWith('/publisher') ? 'active' : '' %>">Publisher</a>
+      <a href="/requester" class="<%= currentPath.startsWith('/requester') ? 'active' : '' %>">Requester</a>
+    </nav>
+
+    <div class="role-switcher">
+      <span class="role-label">Acting as:</span>
+      <a href="/switch-role/publisher" class="role-pill <%= currentUser.role === 'publisher' ? 'active' : '' %>">Publisher</a>
+      <a href="/switch-role/requester" class="role-pill <%= currentUser.role === 'requester' ? 'active' : '' %>">Requester</a>
+    </div>
+  </div>
+</header>

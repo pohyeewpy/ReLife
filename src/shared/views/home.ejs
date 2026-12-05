@@ -1,0 +1,30 @@
+<%- include('partials/head') %>
+
+<section class="hero">
+  <h1>Welcome to ReLife</h1>
+  <p>Give pre-loved items a second life. Choose a role below to explore or develop your feature.</p>
+</section>
+
+<section class="role-grid">
+  <div class="card">
+    <span class="badge badge-green">Developer 1 Feature</span>
+    <h2>Publisher Portal</h2>
+    <p>Publish items you want to give away, manage your listings, and approve or decline incoming requests.</p>
+    <div class="card-actions">
+      <a href="/publisher" class="btn btn-primary">Go to Publisher Dashboard</a>
+      <a href="/publisher/new" class="btn btn-outline">Publish New Item</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge badge-blue">Developer 2 Feature</span>
+    <h2>Requester Portal</h2>
+    <p>Browse available items from the community, submit item requests, and track your request status.</p>
+    <div class="card-actions">
+      <a href="/requester" class="btn btn-primary">Browse Available Items</a>
+      <a href="/requester/my-requests" class="btn btn-outline">My Requests</a>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

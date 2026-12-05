@@ -1,0 +1,60 @@
+<%- include('partials/head') %>
+
+<div class="page-header">
+  <div>
+    <h1>Browse Available Items</h1>
+    <p class="subtitle">Find items published by the community and send a request.</p>
+  </div>
+  <a href="/requester/my-requests" class="btn btn-outline">My Requests</a>
+</div>
+
+<form action="/requester" method="GET" class="filter-bar">
+  <input type="text" name="q" value="<%= query %>" placeholder="Search items..." />
+  <select name="category">
+    <option value="">All Categories</option>
+    <option value="Furniture" <%= category === 'Furniture' ? 'selected' : '' %>>Furniture</option>
+    <option value="Electronics" <%= category === 'Electronics' ? 'selected' : '' %>>Electronics</option>
+    <option value="Clothing" <%= category === 'Clothing' ? 'selected' : '' %>>Clothing</option>
+    <option value="Books" <%= category === 'Books' ? 'selected' : '' %>>Books</option>
+    <option value="Sports & Outdoors" <%= category === 'Sports & Outdoors' ? 'selected' : '' %>>Sports & Outdoors</option>
+    <option value="Other" <%= category === 'Other' ? 'selected' : '' %>>Other</option>
+  </select>
+  <button type="submit" class="btn btn-primary">Filter</button>
+  <% if (query || category) { %>
+    <a href="/requester" class="btn btn-outline">Reset</a>
+  <% } %>
+</form>
+
+<% if (items.length === 0) { %>
+  <div class="empty-state">
+    <p>No available items match your search right now.</p>
+  </div>
+<% } else { %>
+  <div class="item-grid">
+    <% items.forEach((item) => { %>
+      <article class="card item-card">
+        <div class="card-top">
+          <span class="badge badge-green">Available</span>
+          <span class="meta"><%= item.category %></span>
+        </div>
+        <h3><%= item.title %></h3>
+        <p class="description"><%= item.description || 'No description provided.' %></p>
+        <p class="meta">
+          Condition: <strong><%= item.condition %></strong> · Location: <%= item.location || 'N/A' %>
+        </p>
+        <p class="meta">Published by <%= item.publisherName %></p>
+
+        <form action="/requester/request/<%= item.id %>" method="POST" class="request-form">
+          <input
+            type="text"
+            name="message"
+            placeholder="Add a short note (e.g. pickup time)..."
+          />
+          <button type="submit" class="btn btn-primary btn-sm">Request Item</button>
+        </form>
+      </article>
+    <% }) %>
+  </div>
+<% } %>
+
+<%- include('partials/footer') %>

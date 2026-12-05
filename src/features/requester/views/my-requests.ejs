@@ -1,0 +1,37 @@
+<%- include('partials/head') %>
+
+<div class="page-header">
+  <div>
+    <h1>My Requests</h1>
+    <p class="subtitle">Track the approval status of items you have requested.</p>
+  </div>
+  <a href="/requester" class="btn btn-primary">← Browse More Items</a>
+</div>
+
+<% if (requests.length === 0) { %>
+  <div class="empty-state">
+    <p>You have not requested any items yet.</p>
+    <a href="/requester" class="btn btn-primary">Browse Available Items</a>
+  </div>
+<% } else { %>
+  <div class="request-list">
+    <% requests.forEach((request) => { %>
+      <div class="card request-row">
+        <div>
+          <h3><%= request.itemTitle %></h3>
+          <% if (request.message) { %>
+            <p class="request-msg">"<%= request.message %>"</p>
+          <% } %>
+          <p class="meta">Submitted on <%= new Date(request.createdAt).toLocaleString() %></p>
+        </div>
+        <div>
+          <span class="badge badge-<%= request.status === 'approved' ? 'green' : request.status === 'declined' ? 'red' : 'blue' %>">
+            <%= request.status %>
+          </span>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+
+<%- include('partials/footer') %>

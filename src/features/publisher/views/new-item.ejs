@@ -1,0 +1,62 @@
+<%- include('partials/head') %>
+
+<div class="page-header">
+  <div>
+    <h1>Publish a New Item</h1>
+    <p class="subtitle">Share an item you no longer need so someone else can give it a second life.</p>
+  </div>
+  <a href="/publisher" class="btn btn-outline">← Back to Dashboard</a>
+</div>
+
+<section class="card form-card">
+  <% if (error) { %>
+    <div class="alert alert-error"><%= error %></div>
+  <% } %>
+
+  <form action="/publisher/items" method="POST" class="form">
+    <div class="form-group">
+      <label for="title">Item Title *</label>
+      <input type="text" id="title" name="title" placeholder="e.g., Wooden Study Desk" required />
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+          <option value="Furniture">Furniture</option>
+          <option value="Electronics">Electronics</option>
+          <option value="Clothing">Clothing</option>
+          <option value="Books">Books</option>
+          <option value="Sports & Outdoors">Sports & Outdoors</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="condition">Condition</label>
+        <select id="condition" name="condition">
+          <option value="Like New">Like New</option>
+          <option value="Good" selected>Good</option>
+          <option value="Fair">Fair</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="location">Pickup Location</label>
+      <input type="text" id="location" name="location" placeholder="e.g., Central Station Area" />
+    </div>
+
+    <div class="form-group">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="4" placeholder="Describe the item, dimensions, pickup notes..."></textarea>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Publish Item</button>
+      <a href="/publisher" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>
