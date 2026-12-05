@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const db = require('./shared/db');
 const roleMiddleware = require('./shared/middleware/roleMiddleware');
 
 // Feature routers (each developer owns their own feature folder)
@@ -23,9 +24,13 @@ app.use(roleMiddleware);
 
 // Shared home page
 app.get('/', (req, res) => {
+  const availableItems = db.getItems().filter((item) => item.status === 'available');
+  const requests = db.getRequests();
   res.render('home', {
     title: 'ReLife — Give Items a Second Life',
-    pageCss: null,
+    pageCss: 'home.css',
+    items: availableItems.slice(0, 4),
+    requests: requests.slice(0, 4),
   });
 });
 

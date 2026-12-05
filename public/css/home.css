@@ -1,0 +1,206 @@
+/* Editorial home page layout using ReLife palette:
+   #19B596 (Seaweed), #00BCAF (Light Sea Green), #FFFFFF (White), #59C9A5 (Mint Leaf) */
+
+.home-hero {
+  position: relative;
+  padding: 2.25rem 1.75rem 2.5rem;
+  margin-bottom: 2.25rem;
+  border-radius: 18px;
+  border: 1px solid rgba(89, 201, 165, 0.4);
+  background:
+    radial-gradient(circle at 8% 12%, rgba(89, 201, 165, 0.32) 0%, rgba(89, 201, 165, 0) 52%),
+    radial-gradient(circle at 92% 16%, rgba(0, 188, 175, 0.24) 0%, rgba(0, 188, 175, 0) 50%),
+    linear-gradient(180deg, rgba(25, 181, 150, 0.08) 0%, var(--white) 72%);
+}
+
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--white);
+  border: 1px solid rgba(25, 181, 150, 0.3);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(25, 181, 150, 0.08);
+  margin-bottom: 1.25rem;
+}
+
+.hero-pill-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: var(--seaweed);
+  flex-shrink: 0;
+}
+
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 5vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #0b2e27;
+  max-width: 15ch;
+  margin: 0 0 1rem;
+}
+
+.hero-title em {
+  font-style: italic;
+  color: var(--seaweed);
+}
+
+.hero-subtitle {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 50ch;
+  margin: 0 0 1.65rem;
+}
+
+.hero-cta-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.82rem 1.5rem;
+  border-radius: 999px;
+  font-size: 0.98rem;
+  font-weight: 600;
+  transition: background-color 0.18s ease, transform 0.12s ease, color 0.18s ease;
+}
+
+.pill-btn:hover {
+  transform: translateY(-1px);
+}
+
+.pill-btn-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+}
+
+.pill-btn-primary {
+  background: var(--seaweed);
+  color: var(--white);
+}
+
+.pill-btn-primary:hover {
+  background: var(--light-sea-green);
+}
+
+.pill-btn-secondary {
+  background: var(--mint-leaf);
+  color: #0b2e27;
+}
+
+.pill-btn-secondary:hover {
+  background: var(--light-sea-green);
+  color: var(--white);
+}
+
+.intent-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.intent-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.38rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.intent-pill:hover {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}
+
+.intent-pill-seaweed {
+  background: var(--seaweed);
+  color: var(--white);
+}
+
+.intent-pill-light-sea {
+  background: var(--light-sea-green);
+  color: var(--white);
+}
+
+.intent-pill-mint {
+  background: var(--mint-leaf);
+  color: #0b2e27;
+}
+
+.intent-pill-outline-seaweed {
+  background: var(--white);
+  border: 1.5px solid var(--seaweed);
+  color: #0f6b58;
+}
+
+.intent-pill-outline-light-sea {
+  background: var(--white);
+  border: 1.5px solid var(--light-sea-green);
+  color: #006b64;
+}
+
+.home-section {
+  margin-bottom: 2.25rem;
+}
+
+.home-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.home-section-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #0b2e27;
+  margin: 0;
+}
+
+.section-link {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--seaweed);
+  white-space: nowrap;
+}
+
+.section-link:hover {
+  color: var(--light-sea-green);
+}
+
+.home-empty-text {
+  color: var(--muted);
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+@media (min-width: 640px) {
+  .home-hero {
+    padding: 3rem 2.75rem 3.25rem;
+  }
+
+  .hero-cta-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}

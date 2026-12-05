@@ -1,30 +1,104 @@
 <%- include('partials/head') %>
 
-<section class="hero">
-  <h1>Welcome to ReLife</h1>
-  <p>Give pre-loved items a second life. Choose a role below to explore or develop your feature.</p>
+<section class="home-hero">
+  <div class="hero-pill">
+    <svg class="hero-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+    </svg>
+    <span>Snap it. Share it. Give it a second life.</span>
+  </div>
+
+  <h1 class="hero-title">
+    Every unwanted thing deserves a <em>second life.</em>
+  </h1>
+
+  <p class="hero-subtitle">
+    Publish an item and ReLife connects it with people who can reuse, repair, donate, recycle &mdash; or pass it on to neighbours and groups asking for it.
+  </p>
+
+  <div class="hero-cta-group">
+    <a href="/publisher/new" class="pill-btn pill-btn-primary">
+      <svg class="pill-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+        <circle cx="12" cy="13" r="3" />
+      </svg>
+      <span>Give an item</span>
+    </a>
+
+    <a href="/requester" class="pill-btn pill-btn-secondary">
+      <svg class="pill-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16" />
+        <path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
+        <path d="m2 15 6 6" />
+        <path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z" />
+      </svg>
+      <span>See what's available</span>
+    </a>
+  </div>
+
+  <div class="intent-pills" aria-label="Ways to give items a second life">
+    <a href="/publisher/new" class="intent-pill intent-pill-seaweed">Reuse</a>
+    <a href="/publisher/new" class="intent-pill intent-pill-light-sea">Repair</a>
+    <a href="/publisher/new" class="intent-pill intent-pill-mint">Donate</a>
+    <a href="/requester" class="intent-pill intent-pill-outline-seaweed">Recycle</a>
+    <a href="/requester" class="intent-pill intent-pill-outline-light-sea">Give to the needy</a>
+  </div>
 </section>
 
-<section class="role-grid">
-  <div class="card">
-    <span class="badge badge-green">Developer 1 Feature</span>
-    <h2>Publisher Portal</h2>
-    <p>Publish items you want to give away, manage your listings, and approve or decline incoming requests.</p>
-    <div class="card-actions">
-      <a href="/publisher" class="btn btn-primary">Go to Publisher Dashboard</a>
-      <a href="/publisher/new" class="btn btn-outline">Publish New Item</a>
-    </div>
+<section class="home-section">
+  <div class="home-section-header">
+    <h2>Community requests</h2>
+    <a href="/requester/my-requests" class="section-link">All requests &rarr;</a>
   </div>
 
-  <div class="card">
-    <span class="badge badge-blue">Developer 2 Feature</span>
-    <h2>Requester Portal</h2>
-    <p>Browse available items from the community, submit item requests, and track your request status.</p>
-    <div class="card-actions">
-      <a href="/requester" class="btn btn-primary">Browse Available Items</a>
-      <a href="/requester/my-requests" class="btn btn-outline">My Requests</a>
+  <% if (requests.length === 0) { %>
+    <p class="home-empty-text">No requests yet</p>
+  <% } else { %>
+    <div class="request-list">
+      <% requests.forEach((request) => { %>
+        <div class="card request-row">
+          <div>
+            <h3><%= request.itemTitle %></h3>
+            <p class="meta">Requested by <strong><%= request.requesterName %></strong></p>
+            <% if (request.message) { %>
+              <p class="request-msg">"<%= request.message %>"</p>
+            <% } %>
+          </div>
+          <span class="badge badge-<%= request.status === 'approved' ? 'green' : request.status === 'declined' ? 'red' : 'blue' %>">
+            <%= request.status %>
+          </span>
+        </div>
+      <% }) %>
     </div>
+  <% } %>
+</section>
+
+<section class="home-section">
+  <div class="home-section-header">
+    <h2>Available items</h2>
+    <a href="/requester" class="section-link">All items &rarr;</a>
   </div>
+
+  <% if (items.length === 0) { %>
+    <p class="home-empty-text">No items available yet</p>
+  <% } else { %>
+    <div class="item-grid">
+      <% items.forEach((item) => { %>
+        <article class="card item-card">
+          <div class="card-top">
+            <span class="badge badge-green">Available</span>
+            <span class="meta"><%= item.category %></span>
+          </div>
+          <h3><%= item.title %></h3>
+          <p class="description"><%= item.description || 'No description provided.' %></p>
+          <p class="meta">Condition: <strong><%= item.condition %></strong> &middot; <%= item.location || 'N/A' %></p>
+          <div class="card-actions">
+            <a href="/requester" class="btn btn-outline btn-sm">View &amp; Request</a>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
 </section>
 
 <%- include('partials/footer') %>
