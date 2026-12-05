@@ -13,6 +13,7 @@ export interface PathReport {
   summary: string;
   steps: string[];
   impact: string;
+  safetyNote: string;
 }
 
 export interface ItemAnalysisResult {
@@ -40,7 +41,6 @@ export const ALL_INTENTS: ItemIntent[] = [
   'Repair',
   'Donate',
   'Recycle',
-  'Give to the needy',
 ];
 
 const VALID_SUITABILITY: PathSuitability[] = [
@@ -80,7 +80,7 @@ const ITEM_REPORT_SCHEMA = {
     pathReports: {
       type: 'array',
       description:
-        'Exactly 5 entries, one for each path: Reuse, Repair, Donate, Recycle, Give to the needy.',
+        'Exactly 4 entries, one for each path: Reuse, Repair, Donate, Recycle.',
       items: {
         type: 'object',
         properties: {
@@ -105,8 +105,13 @@ const ITEM_REPORT_SCHEMA = {
             type: 'string',
             description: '1 short sentence on the sustainability or community impact.',
           },
+          safetyNote: {
+            type: 'string',
+            description:
+              '1 concise safety or hygiene risk reminder specific to this item and path (e.g., BPA/microplastics or hot-liquid risks for reused plastic bottles, electrical/battery hazards, sharp edges, mould, or structural wear).',
+          },
         },
-        required: ['intent', 'suitability', 'summary', 'steps', 'impact'],
+        required: ['intent', 'suitability', 'summary', 'steps', 'impact', 'safetyNote'],
       },
     },
   },
@@ -154,6 +159,13 @@ function extractTextFromInteraction(payload: unknown): string | null {
 }
 
 function buildFallbackReport(intent: ItemIntent, isRecommended: boolean): PathReport {
+  const defaultSafety =
+    intent === 'Reuse'
+      ? 'Inspect for cracks, mould, worn coatings, or sharp edges before reusing. Avoid reusing scratched or old plastics for hot food or drinks.'
+      : intent === 'Repair'
+        ? 'Unplug powered items and wear protective gear where needed; use a qualified workshop for electrical or battery faults.'
+        : 'Clean the item and check for sharp edges, leaks, or hazardous batteries before handing it off.';
+
   return {
     intent,
     suitability: isRecommended ? 'Best Match' : 'Possible',
@@ -163,6 +175,7 @@ function buildFallbackReport(intent: ItemIntent, isRecommended: boolean): PathRe
       'Add clear pickup notes and location details.',
     ],
     impact: 'Keeps usable materials out of landfill and supports circular sharing.',
+    safetyNote: defaultSafety,
   };
 }
 
@@ -211,6 +224,10 @@ function normalizeResult(raw: Record<string, unknown>): ItemAnalysisResult {
           typeof item.impact === 'string' && item.impact.trim()
             ? item.impact.trim()
             : buildFallbackReport(intent, intent === recommendedIntent).impact,
+        safetyNote:
+          typeof item.safetyNote === 'string' && item.safetyNote.trim()
+            ? item.safetyNote.trim()
+            : buildFallbackReport(intent, intent === recommendedIntent).safetyNote,
       };
     }
   }
@@ -275,9 +292,10 @@ export async function analyseItemPhoto({
   }
 
   const prompt =
-    'You are ReLife, a circular-economy sustainability assistant. ' +
+    'You are a circular-economy sustainability assistant in Singapore. ' +
     'Inspect this photo of an unwanted item and generate a structured second-life report. ' +
-    'Evaluate ALL FIVE options in pathReports: Reuse, Repair, Donate, Recycle, and Give to the needy (orphanages, shelters, community groups). ' +
+    'Evaluate ALL FOUR options in pathReports: Reuse, Repair, Donate (including charities, orphanages, and shelters), and Recycle. ' +
+    'For every option—especially Reuse—always consider practical safety, hygiene, material degradation, food-contact, chemical/BPA, sharp-edge, or electrical risks and include a clear safetyNote reminding the user. ' +
     'Mark the single best option as recommendedIntent and give practical, specific advice tailored to the photographed item. ' +
     'Return JSON matching the requested schema.';
 

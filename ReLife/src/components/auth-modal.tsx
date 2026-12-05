@@ -1,4 +1,5 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -79,8 +80,11 @@ function AuthModalForm({
     <View style={styles.card}>
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
-          <MaterialCommunityIcons name="recycle" size={18} color={Palette.seaweed} />
-          <Text style={styles.brandLabel}>ReLife</Text>
+          <Image
+            source={require('@/assets/images/Logo.jpg')}
+            style={styles.brandLogo}
+            contentFit="contain"
+          />
         </View>
         <Pressable
           onPress={onClose}
@@ -349,13 +353,11 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
   },
-  brandLabel: {
-    fontFamily: Fonts.serif,
-    fontSize: 18,
-    fontWeight: '700',
-    color: Palette.ink,
+  brandLogo: {
+    width: 96,
+    height: 38,
+    borderRadius: 8,
   },
   closeBtn: {
     width: 32,

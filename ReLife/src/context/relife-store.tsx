@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
+import type { ItemAnalysisResult } from '@/services/gemini-analyser';
+
 export type AccountType = 'user' | 'organisation';
 
 export interface AuthUser {
@@ -18,7 +20,7 @@ export type ItemCategory =
 
 export type ItemCondition = 'Like New' | 'Good' | 'Fair';
 
-export type ItemIntent = 'Reuse' | 'Repair' | 'Donate' | 'Recycle' | 'Give to the needy';
+export type ItemIntent = 'Reuse' | 'Repair' | 'Donate' | 'Recycle';
 
 export interface ReLifeItem {
   id: string;
@@ -27,9 +29,11 @@ export interface ReLifeItem {
   condition: ItemCondition;
   intent: ItemIntent;
   location: string;
+  clearByDeadline?: string;
   description: string;
   photoUri?: string;
   publisherName: string;
+  publisherEmail: string;
   status: 'available' | 'claimed';
   createdAt: string;
 }
@@ -45,12 +49,48 @@ export interface ReLifeRequest {
   createdAt: string;
 }
 
+export interface SavedHistoryEntry {
+  id: string;
+  title: string;
+  category: ItemCategory;
+  condition: ItemCondition;
+  intent: ItemIntent;
+  location: string;
+  clearByDeadline?: string;
+  description: string;
+  photoUri?: string;
+  photoBase64?: string;
+  photoMimeType?: string;
+  report?: ItemAnalysisResult | null;
+  step: 'report' | 'form';
+  savedMode: 'auto' | 'manual';
+  updatedAt: string;
+}
+
+interface SaveHistoryInput {
+  id?: string;
+  title: string;
+  category: ItemCategory;
+  condition: ItemCondition;
+  intent: ItemIntent;
+  location: string;
+  clearByDeadline?: string;
+  description: string;
+  photoUri?: string;
+  photoBase64?: string;
+  photoMimeType?: string;
+  report?: ItemAnalysisResult | null;
+  step: 'report' | 'form';
+  savedMode: 'auto' | 'manual';
+}
+
 interface AddItemInput {
   title: string;
   category: ItemCategory;
   condition: ItemCondition;
   intent: ItemIntent;
   location: string;
+  clearByDeadline?: string;
   description: string;
   photoUri?: string;
 }
@@ -81,9 +121,15 @@ interface ReLifeContextValue {
   setAccountType: (type: AccountType) => void;
   items: ReLifeItem[];
   requests: ReLifeRequest[];
+  savedHistory: SavedHistoryEntry[];
+  autoSaveEnabled: boolean;
+  setAutoSaveEnabled: (enabled: boolean) => void;
+  upsertSavedHistory: (input: SaveHistoryInput) => SavedHistoryEntry;
+  deleteSavedHistory: (id: string) => void;
   selectedIntent: ItemIntent;
   setSelectedIntent: (intent: ItemIntent) => void;
   addItem: (input: AddItemInput) => ReLifeItem;
+  updateItem: (id: string, input: AddItemInput) => void;
   deleteItem: (id: string) => void;
   createRequest: (itemId: string, message: string, requesterOverride?: AuthUser) => boolean;
   updateRequestStatus: (requestId: string, status: 'approved' | 'declined') => void;
@@ -95,10 +141,12 @@ const INITIAL_ITEMS: ReLifeItem[] = [
     title: 'Wooden Study Desk',
     category: 'Furniture',
     condition: 'Good',
-    intent: 'Reuse',
-    location: 'North District',
-    description: 'Sturdy oak desk, minor scratches on the surface. Great for students.',
+    intent: 'Donate',
+    location: 'Toa Payoh Central, Singapore 310177',
+    clearByDeadline: '12 Dec 2026',
+    description: 'Sturdy oak desk, minor scratches on the surface. Great for students or study corners.',
     publisherName: 'Alex Tan',
+    publisherEmail: 'alex@example.com',
     status: 'available',
     createdAt: '2026-12-01T09:00:00.000Z',
   },
@@ -108,9 +156,11 @@ const INITIAL_ITEMS: ReLifeItem[] = [
     category: 'Sports & Outdoors',
     condition: 'Like New',
     intent: 'Donate',
-    location: 'Central Park Area',
+    location: 'Tampines Walk, Singapore 528523',
+    clearByDeadline: '15 Dec 2026',
     description: 'Outgrown by my kid. Brakes and tires recently checked.',
     publisherName: 'Alex Tan',
+    publisherEmail: 'alex@example.com',
     status: 'available',
     createdAt: '2026-12-03T14:30:00.000Z',
   },
@@ -125,6 +175,8 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
   const [accountType, setAccountTypeState] = useState<AccountType>('user');
   const [items, setItems] = useState<ReLifeItem[]>(INITIAL_ITEMS);
   const [requests, setRequests] = useState<ReLifeRequest[]>(INITIAL_REQUESTS);
+  const [savedHistory, setSavedHistory] = useState<SavedHistoryEntry[]>([]);
+  const [autoSaveEnabled, setAutoSaveEnabled] = useState(true);
   const [selectedIntent, setSelectedIntent] = useState<ItemIntent>('Reuse');
 
   const [authModalVisible, setAuthModalVisible] = useState(false);
@@ -185,11 +237,13 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
         title: input.title.trim(),
         category: input.category,
         condition: input.condition,
-        intent: input.intent,
+        intent: 'Donate',
         location: input.location.trim(),
+        clearByDeadline: input.clearByDeadline?.trim() || undefined,
         description: input.description.trim(),
         photoUri: input.photoUri,
         publisherName: currentUser?.name ?? 'ReLife Member',
+        publisherEmail: currentUser?.email ?? 'guest@relife.local',
         status: 'available',
         createdAt: new Date().toISOString(),
       };
@@ -198,6 +252,30 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
     },
     [currentUser]
   );
+
+  const updateItem = useCallback((id: string, input: AddItemInput) => {
+    const cleanTitle = input.title.trim();
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              title: cleanTitle,
+              category: input.category,
+              condition: input.condition,
+              intent: input.intent,
+              location: input.location.trim(),
+              clearByDeadline: input.clearByDeadline?.trim() || undefined,
+              description: input.description.trim(),
+              photoUri: input.photoUri ?? item.photoUri,
+            }
+          : item
+      )
+    );
+    setRequests((prev) =>
+      prev.map((req) => (req.itemId === id ? { ...req, itemTitle: cleanTitle } : req))
+    );
+  }, []);
 
   const deleteItem = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
@@ -213,6 +291,10 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
 
       const item = items.find((i) => i.id === itemId);
       if (!item || item.status !== 'available') {
+        return false;
+      }
+
+      if (item.publisherEmail === actor.email) {
         return false;
       }
 
@@ -250,6 +332,41 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
     [requests]
   );
 
+  const upsertSavedHistory = useCallback((input: SaveHistoryInput): SavedHistoryEntry => {
+    const entryId = input.id || `draft-${Date.now()}`;
+    const entry: SavedHistoryEntry = {
+      id: entryId,
+      title: input.title.trim() || 'Untitled Item',
+      category: input.category,
+      condition: input.condition,
+      intent: input.intent,
+      location: input.location,
+      clearByDeadline: input.clearByDeadline,
+      description: input.description,
+      photoUri: input.photoUri,
+      photoBase64: input.photoBase64,
+      photoMimeType: input.photoMimeType,
+      report: input.report ?? null,
+      step: input.step,
+      savedMode: input.savedMode,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setSavedHistory((prev) => {
+      const exists = prev.some((item) => item.id === entryId);
+      if (exists) {
+        return [entry, ...prev.filter((item) => item.id !== entryId)];
+      }
+      return [entry, ...prev];
+    });
+
+    return entry;
+  }, []);
+
+  const deleteSavedHistory = useCallback((id: string) => {
+    setSavedHistory((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
   const value = useMemo(
     () => ({
       currentUser,
@@ -265,9 +382,15 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
       setAccountType,
       items,
       requests,
+      savedHistory,
+      autoSaveEnabled,
+      setAutoSaveEnabled,
+      upsertSavedHistory,
+      deleteSavedHistory,
       selectedIntent,
       setSelectedIntent,
       addItem,
+      updateItem,
       deleteItem,
       createRequest,
       updateRequestStatus,
@@ -286,8 +409,13 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
       setAccountType,
       items,
       requests,
+      savedHistory,
+      autoSaveEnabled,
+      upsertSavedHistory,
+      deleteSavedHistory,
       selectedIntent,
       addItem,
+      updateItem,
       deleteItem,
       createRequest,
       updateRequestStatus,

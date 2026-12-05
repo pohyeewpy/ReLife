@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +20,7 @@ const CATEGORIES: ('All' | ItemCategory)[] = [
 ];
 
 export default function NeedsScreen() {
+  const router = useRouter();
   const { currentUser, items, requests, createRequest, openAuthModal } = useReLifeStore();
   const [tab, setTab] = useState<'browse' | 'requests'>('browse');
   const [query, setQuery] = useState('');
@@ -27,7 +29,7 @@ export default function NeedsScreen() {
   const [banner, setBanner] = useState<string | null>(null);
 
   const availableItems = items.filter((item) => {
-    if (item.status !== 'available') return false;
+    if (item.status !== 'available' || item.intent !== 'Donate') return false;
     if (category !== 'All' && item.category !== category) return false;
     if (query.trim()) {
       const q = query.trim().toLowerCase();
@@ -46,12 +48,16 @@ export default function NeedsScreen() {
     if (!currentUser) {
       openAuthModal({
         defaultAccountType: 'organisation',
-        reason: `Sign up or log in to request "${title}".`,
+        reason: `Sign up or log in to request "${title}". Organisations get first priority before the deadline.`,
         onSuccess: (user) => {
           const ok = createRequest(itemId, note, user);
           if (ok) {
             setNotes((prev) => ({ ...prev, [itemId]: '' }));
-            setBanner(`Request sent for "${title}".`);
+            setBanner(
+              user.accountType === 'organisation'
+                ? `Priority organisation request sent for "${title}".`
+                : `Request queued for "${title}". Organisations have priority before the deadline.`
+            );
             setTab('requests');
           }
         },
@@ -62,7 +68,11 @@ export default function NeedsScreen() {
     const ok = createRequest(itemId, note);
     if (ok) {
       setNotes((prev) => ({ ...prev, [itemId]: '' }));
-      setBanner(`Request sent for "${title}".`);
+      setBanner(
+        currentUser.accountType === 'organisation'
+          ? `Priority organisation request sent for "${title}".`
+          : `Request queued for "${title}". Organisations have priority before the deadline.`
+      );
       setTab('requests');
     }
   };
@@ -91,7 +101,7 @@ export default function NeedsScreen() {
                   styles.segmentText,
                   tab === 'browse' && styles.segmentTextActive,
                 ]}>
-                Available ({items.filter((i) => i.status === 'available').length})
+                Available ({items.filter((i) => i.status === 'available' && i.intent === 'Donate').length})
               </Text>
             </Pressable>
 
@@ -180,6 +190,15 @@ export default function NeedsScreen() {
                         Condition: {item.condition} &middot; Published by {item.publisherName}
                       </Text>
 
+                      {item.clearByDeadline ? (
+                        <View style={styles.deadlinePill}>
+                          <Ionicons name="time-outline" size={14} color={Palette.seaweed} />
+                          <Text style={styles.deadlinePillText}>
+                            Aim to clear by {item.clearByDeadline}
+                          </Text>
+                        </View>
+                      ) : null}
+
                       {item.location ? (
                         <Pressable
                           onPress={() => openInGoogleMaps(item.location)}
@@ -196,25 +215,51 @@ export default function NeedsScreen() {
                         </Pressable>
                       ) : null}
 
-                      <View style={styles.requestForm}>
-                        <TextInput
-                          value={notes[item.id] ?? ''}
-                          onChangeText={(text) =>
-                            setNotes((prev) => ({ ...prev, [item.id]: text }))
-                          }
-                          placeholder="Add a short note (pickup time)..."
-                          placeholderTextColor={Palette.muted}
-                          style={styles.noteInput}
-                        />
-                        <Pressable
-                          onPress={() => handleRequest(item.id, item.title)}
-                          style={({ pressed }) => [
-                            styles.requestBtn,
-                            pressed && styles.pressed,
-                          ]}>
-                          <Text style={styles.requestBtnText}>Request</Text>
-                        </Pressable>
-                      </View>
+                      {currentUser && item.publisherEmail === currentUser.email ? (
+                        <View style={styles.ownerBar}>
+                          <Text style={styles.ownerText}>You posted this donation</Text>
+                          <Pressable
+                            onPress={() => router.navigate('/give')}
+                            style={({ pressed }) => [
+                              styles.ownerEditBtn,
+                              pressed && styles.pressed,
+                            ]}>
+                            <Ionicons name="create-outline" size={14} color={Palette.seaweed} />
+                            <Text style={styles.ownerEditText}>Manage / Edit</Text>
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <View style={styles.requestBlock}>
+                          <Text style={styles.priorityHintText}>
+                            {currentUser?.accountType === 'organisation'
+                              ? 'Organisation priority: your request is reviewed first.'
+                              : 'Organisations get priority until the deadline; if unclaimed, individuals are next.'}
+                          </Text>
+                          <View style={styles.requestForm}>
+                            <TextInput
+                              value={notes[item.id] ?? ''}
+                              onChangeText={(text) =>
+                                setNotes((prev) => ({ ...prev, [item.id]: text }))
+                              }
+                              placeholder="Add a short note (pickup time)..."
+                              placeholderTextColor={Palette.muted}
+                              style={styles.noteInput}
+                            />
+                            <Pressable
+                              onPress={() => handleRequest(item.id, item.title)}
+                              style={({ pressed }) => [
+                                styles.requestBtn,
+                                pressed && styles.pressed,
+                              ]}>
+                              <Text style={styles.requestBtnText}>
+                                {currentUser?.accountType === 'organisation'
+                                  ? 'Priority Request'
+                                  : 'Request'}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      )}
                     </View>
                   ))}
                 </View>
@@ -273,7 +318,10 @@ export default function NeedsScreen() {
                         <Text style={styles.quote}>&ldquo;{req.message}&rdquo;</Text>
                       ) : null}
                       <Text style={styles.metaText}>
-                        Requested by {req.requesterName}
+                        Requested by {req.requesterName} &middot;{' '}
+                        {req.requesterType === 'organisation'
+                          ? 'Organisation Priority'
+                          : 'Individual Queue (after deadline)'}
                       </Text>
                     </View>
                   ))}
@@ -445,6 +493,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Palette.muted,
   },
+  deadlinePill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(89, 201, 165, 0.2)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  deadlinePillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Palette.ink,
+  },
   mapPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -470,11 +533,48 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     color: Palette.ink,
   },
+  requestBlock: {
+    gap: 6,
+    marginTop: 8,
+  },
+  priorityHintText: {
+    fontSize: 12,
+    color: Palette.muted,
+  },
+  ownerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Palette.surfaceTint,
+  },
+  ownerText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.muted,
+  },
+  ownerEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Palette.seaweed,
+    backgroundColor: Palette.surfaceTint,
+  },
+  ownerEditText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Palette.seaweed,
+  },
   requestForm: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginTop: 8,
   },
   noteInput: {
     flex: 1,

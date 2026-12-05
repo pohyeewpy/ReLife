@@ -19,19 +19,15 @@ const INTENT_PILLS: {
   { label: 'Repair', bg: Palette.lightSeaGreen, text: Palette.white },
   { label: 'Donate', bg: Palette.mintLeaf, text: Palette.ink },
   { label: 'Recycle', bg: Palette.white, text: '#0F6B58', border: Palette.seaweed },
-  {
-    label: 'Give to the needy',
-    bg: Palette.white,
-    text: '#006B64',
-    border: Palette.lightSeaGreen,
-  },
 ];
 
 export default function HomeScreen() {
   const router = useRouter();
   const { currentUser, items, requests, setSelectedIntent, openAuthModal } = useReLifeStore();
 
-  const availableItems = items.filter((item) => item.status === 'available');
+  const availableItems = items.filter(
+    (item) => item.status === 'available' && item.intent === 'Donate'
+  );
 
   const handleGivePress = () => {
     if (!currentUser) {
@@ -225,6 +221,14 @@ export default function HomeScreen() {
                     {item.description ? (
                       <Text style={styles.cardDescription}>{item.description}</Text>
                     ) : null}
+                    {item.clearByDeadline ? (
+                      <View style={styles.deadlineRow}>
+                        <Ionicons name="time-outline" size={14} color={Palette.seaweed} />
+                        <Text style={styles.deadlineText}>
+                          Aim to clear by {item.clearByDeadline}
+                        </Text>
+                      </View>
+                    ) : null}
                     <View style={styles.cardFooter}>
                       <View style={styles.footerLocationWrap}>
                         <Text style={styles.cardMeta}>{item.condition}</Text>
@@ -246,11 +250,25 @@ export default function HomeScreen() {
                           </Pressable>
                         ) : null}
                       </View>
-                      <Pressable
-                        onPress={() => handleHomeRequestPress(item.title)}
-                        style={({ pressed }) => [styles.smallOutlineBtn, pressed && styles.pressed]}>
-                        <Text style={styles.smallOutlineBtnText}>Request</Text>
-                      </Pressable>
+                      {currentUser && item.publisherEmail === currentUser.email ? (
+                        <Pressable
+                          onPress={() => router.navigate('/give')}
+                          style={({ pressed }) => [
+                            styles.smallOutlineBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <Text style={styles.smallOutlineBtnText}>Manage</Text>
+                        </Pressable>
+                      ) : (
+                        <Pressable
+                          onPress={() => handleHomeRequestPress(item.title)}
+                          style={({ pressed }) => [
+                            styles.smallOutlineBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <Text style={styles.smallOutlineBtnText}>Request</Text>
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 ))}
@@ -430,6 +448,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: Palette.ink,
+  },
+  deadlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  deadlineText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.seaweed,
   },
   cardMeta: {
     fontSize: 13,
