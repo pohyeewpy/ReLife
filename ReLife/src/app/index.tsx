@@ -1,36 +1,9 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-<<<<<<< Updated upstream
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
-
-export default function HomeScreen() {
-=======
 import { RelifeHeader } from '@/components/relife-header';
 import { Fonts, MaxContentWidth, Palette } from '@/constants/theme';
 import { useReLifeStore } from '@/context/relife-store';
@@ -58,38 +31,10 @@ export default function HomeScreen() {
     router.navigate('/needs');
   };
 
->>>>>>> Stashed changes
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <RelifeHeader />
 
-<<<<<<< Updated upstream
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-=======
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -273,43 +218,226 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
->>>>>>> Stashed changes
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: Palette.white,
   },
-  heroSection: {
+  scroll: {
+    flex: 1,
+    backgroundColor: Palette.white,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+  heroGradient: {
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 30,
+  },
+  heroInner: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  eyebrowPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Palette.white,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(25, 181, 150, 0.22)',
+    marginBottom: 18,
+  },
+  eyebrowText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: Palette.ink,
+  },
+  heroTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 38,
+    lineHeight: 43,
+    fontWeight: '700',
+    color: Palette.ink,
+    letterSpacing: -0.6,
+    marginBottom: 14,
+    maxWidth: 340,
+  },
+  heroTitleAccent: {
+    fontFamily: Fonts.serif,
+    fontStyle: 'italic',
+    color: Palette.seaweed,
+  },
+  heroSubtitle: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: Palette.muted,
+    marginBottom: 22,
+    maxWidth: 420,
+  },
+  ctaGroup: {
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  pillBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 999,
+    minWidth: 200,
+  },
+  pillBtnPrimary: {
+    backgroundColor: Palette.seaweed,
+  },
+  pillBtnPrimaryText: {
+    color: Palette.white,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  pillBtnSecondary: {
+    backgroundColor: Palette.mintLeaf,
+  },
+  pillBtnSecondaryText: {
+    color: Palette.ink,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  sectionsContainer: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    gap: 28,
+  },
+  section: {
+    gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  sectionTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 24,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  sectionLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Palette.seaweed,
+  },
+  emptyText: {
+    fontSize: 15,
+    color: Palette.muted,
+  },
+  cardList: {
+    gap: 12,
+  },
+  card: {
+    backgroundColor: Palette.white,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    borderRadius: 14,
+    padding: 16,
+    gap: 6,
+  },
+  cardRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Palette.ink,
+    flexShrink: 1,
+  },
+  cardDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: Palette.ink,
+  },
+  cardMeta: {
+    fontSize: 13,
+    color: Palette.muted,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 6,
+  },
+  footerLocationWrap: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  title: {
-    textAlign: 'center',
+  mapLinkInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 1,
   },
-  code: {
-    textTransform: 'uppercase',
+  mapLinkInlineText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.seaweed,
+    textDecorationLine: 'underline',
+    flexShrink: 1,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  badgeMint: {
+    backgroundColor: Palette.mintLeaf,
+  },
+  badgeTeal: {
+    backgroundColor: 'rgba(0, 188, 175, 0.18)',
+  },
+  badgeDanger: {
+    backgroundColor: Palette.dangerBg,
+  },
+  statusBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    textTransform: 'capitalize',
+  },
+  smallOutlineBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: Palette.seaweed,
+    backgroundColor: Palette.white,
+  },
+  smallOutlineBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.seaweed,
+  },
+  pressed: {
+    opacity: 0.78,
   },
   tagWrap: {
     flexDirection: 'row',
