@@ -1,32 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ItemReportView } from '@/components/item-report-view';
+import { LocationAutocomplete } from '@/components/location-autocomplete';
+import { RecycleLocationsPicker } from '@/components/recycle-locations-picker';
 import { RelifeHeader } from '@/components/relife-header';
+import { RepairLocationsPicker } from '@/components/repair-locations-picker';
 import { Fonts, MaxContentWidth, Palette } from '@/constants/theme';
 import {
   ItemCategory,
   ItemCondition,
   ItemIntent,
+  ReLifeItem,
+  SavedHistoryEntry,
   useReLifeStore,
 } from '@/context/relife-store';
 import {
   ALL_INTENTS,
   analyseItemPhoto,
   extractBase64FromUri,
-  ItemAnalysisResult,
-  PathSuitability,
 } from '@/services/gemini-analyser';
 import { openInGoogleMaps } from '@/utils/maps';
 
@@ -43,35 +48,26 @@ const CATEGORIES: ItemCategory[] = [
 
 const CONDITIONS: ItemCondition[] = ['Like New', 'Good', 'Fair'];
 
-function getSuitabilityStyle(suitability: PathSuitability) {
-  switch (suitability) {
-    case 'Best Match':
-      return { bg: Palette.seaweed, text: Palette.white };
-    case 'Good Option':
-      return { bg: Palette.mintLeaf, text: Palette.ink };
-    case 'Possible':
-      return { bg: 'rgba(0, 188, 175, 0.16)', text: '#006B64' };
-    default:
-      return { bg: '#ECEFF1', text: '#4F5B62' };
-  }
-}
-
 export default function GiveScreen() {
   const {
     currentUser,
     items,
     requests,
+    savedHistory,
+    autoSaveEnabled,
+    setAutoSaveEnabled,
+    upsertSavedHistory,
+    deleteSavedHistory,
     selectedIntent,
     setSelectedIntent,
     openAuthModal,
     addItem,
+    updateItem,
     deleteItem,
     updateRequestStatus,
   } = useReLifeStore();
 
   const [tab, setTab] = useState<'publish' | 'manage'>('publish');
-  const [step, setStep] = useState<GiveStep>('snap');
-
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [photoBase64, setPhotoBase64] = useState<string | null>(null);
   const [photoMimeType, setPhotoMimeType] = useState<string>('image/jpeg');
@@ -84,9 +80,63 @@ export default function GiveScreen() {
   const [category, setCategory] = useState<ItemCategory>('Furniture');
   const [condition, setCondition] = useState<ItemCondition>('Good');
   const [location, setLocation] = useState('');
+  const [clearByDeadline, setClearByDeadline] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+
+  const deadlinePresets = getDeadlinePresets();
+
+  // Auto-save progress when user is on Report or Publish step so they never lose work
+  useEffect(() => {
+    if (!autoSaveEnabled || !currentUser || step === 'snap' || editingItemId) return;
+    if (analysisReport?.isGeneralWaste) return;
+    if (!title.trim() && !analysisReport && !photoUri) return;
+
+    const timer = setTimeout(() => {
+      const id = activeDraftId || `draft-${Date.now()}`;
+      if (!activeDraftId) {
+        setActiveDraftId(id);
+      }
+      upsertSavedHistory({
+        id,
+        title: title.trim() || analysisReport?.title || 'Untitled Item',
+        category,
+        condition,
+        intent: step === 'report' ? activeReportTab : selectedIntent,
+        location,
+        clearByDeadline: selectedIntent === 'Donate' ? clearByDeadline : undefined,
+        description,
+        photoUri: photoUri ?? undefined,
+        photoBase64: photoBase64 ?? undefined,
+        photoMimeType,
+        report: analysisReport,
+        step,
+        savedMode: 'auto',
+      });
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [
+    autoSaveEnabled,
+    currentUser,
+    step,
+    editingItemId,
+    activeDraftId,
+    title,
+    category,
+    condition,
+    activeReportTab,
+    selectedIntent,
+    location,
+    clearByDeadline,
+    description,
+    photoUri,
+    photoBase64,
+    photoMimeType,
+    analysisReport,
+    upsertSavedHistory,
+  ]);
 
   const runGeminiAnalysis = async (base64: string, mimeType: string) => {
     setIsAnalysing(true);
@@ -94,14 +144,12 @@ export default function GiveScreen() {
 
     try {
       const result = await analyseItemPhoto({ base64, mimeType });
-      setAnalysisReport(result);
-      setActiveReportTab(result.recommendedIntent);
       setTitle(result.title);
       setCategory(result.category);
       setCondition(result.condition);
       setSelectedIntent(result.recommendedIntent);
       setDescription(result.description);
-      setStep('report');
+      setAnalysisReason(result.reason);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Could not analyse the photo right now.';
@@ -182,19 +230,6 @@ export default function GiveScreen() {
     await runGeminiAnalysis(photoBase64, photoMimeType);
   };
 
-  const handleChoosePathAndContinue = () => {
-    setSelectedIntent(activeReportTab);
-    setStep('form');
-  };
-
-  const handleResetFlow = () => {
-    setPhotoUri(null);
-    setPhotoBase64(null);
-    setAnalysisReport(null);
-    setError(null);
-    setStep('snap');
-  };
-
   const handlePublish = () => {
     if (!title.trim()) {
       setError('Please enter an item title.');
@@ -213,12 +248,11 @@ export default function GiveScreen() {
 
     setPhotoUri(null);
     setPhotoBase64(null);
-    setAnalysisReport(null);
+    setAnalysisReason(null);
     setTitle('');
     setLocation('');
     setDescription('');
     setError(null);
-    setStep('snap');
     setBanner(`Published "${created.title}" (${created.intent}).`);
     setTab('manage');
   };
@@ -253,11 +287,6 @@ export default function GiveScreen() {
     );
   }
 
-  const activeReport = analysisReport ? analysisReport.reports[activeReportTab] : null;
-  const activeSuitabilityStyle = activeReport
-    ? getSuitabilityStyle(activeReport.suitability)
-    : null;
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <RelifeHeader />
@@ -282,14 +311,14 @@ export default function GiveScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => setTab('manage')}
-              style={[styles.segmentBtn, tab === 'manage' && styles.segmentBtnActive]}>
+              onPress={() => setTab('history')}
+              style={[styles.segmentBtn, tab === 'history' && styles.segmentBtnActive]}>
               <Text
                 style={[
                   styles.segmentText,
-                  tab === 'manage' && styles.segmentTextActive,
+                  tab === 'history' && styles.segmentTextActive,
                 ]}>
-                Dashboard ({items.length})
+                Saved &amp; History ({savedHistory.length + myPublishedItems.length})
               </Text>
             </Pressable>
           </View>
@@ -306,124 +335,40 @@ export default function GiveScreen() {
 
           {tab === 'publish' ? (
             <View style={styles.publishStack}>
-              {/* 3-Step Progress Indicator */}
-              <View style={styles.stepperRow}>
-                {[
-                  { key: 'snap' as const, num: '1', label: 'Snap' },
-                  { key: 'report' as const, num: '2', label: 'Report' },
-                  { key: 'form' as const, num: '3', label: 'Publish' },
-                ].map((s, idx) => {
-                  const isCurrent = step === s.key;
-                  const isDone =
-                    (s.key === 'snap' && step !== 'snap') ||
-                    (s.key === 'report' && step === 'form');
-                  const canJump =
-                    s.key === 'snap' ||
-                    (s.key === 'report' && Boolean(analysisReport)) ||
-                    s.key === 'form';
-
-                  return (
+              <View style={styles.snapCard}>
+                {photoUri ? (
+                  <View style={styles.previewWrap}>
+                    <Image source={{ uri: photoUri }} style={styles.previewImage} contentFit="cover" />
                     <Pressable
-                      key={s.key}
-                      disabled={!canJump}
                       onPress={() => {
-                        if (canJump) setStep(s.key);
+                        setPhotoUri(null);
+                        setPhotoBase64(null);
+                        setAnalysisReason(null);
                       }}
-                      style={styles.stepItem}>
-                      <View
-                        style={[
-                          styles.stepCircle,
-                          isCurrent && styles.stepCircleActive,
-                          isDone && styles.stepCircleDone,
-                        ]}>
-                        {isDone ? (
-                          <Ionicons name="checkmark" size={13} color={Palette.white} />
-                        ) : (
-                          <Text
-                            style={[
-                              styles.stepNum,
-                              (isCurrent || isDone) && styles.stepNumActive,
-                            ]}>
-                            {s.num}
-                          </Text>
-                        )}
-                      </View>
-                      <Text
-                        style={[
-                          styles.stepLabel,
-                          (isCurrent || isDone) && styles.stepLabelActive,
-                        ]}>
-                        {s.label}
-                      </Text>
-                      {idx < 2 ? <View style={styles.stepLine} /> : null}
+                      style={styles.clearPhotoBtn}>
+                      <Ionicons name="close" size={16} color={Palette.white} />
                     </Pressable>
-                  );
-                })}
-              </View>
-
-              {error ? (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{error}</Text>
-                </View>
-              ) : null}
-
-              {/* STEP 1: SNAP PHOTO */}
-              {step === 'snap' ? (
-                <View style={styles.snapCard}>
-                  <Text style={styles.pageTitle}>Snap your item</Text>
-                  <Text style={styles.stepSubtitle}>
-                    Take or upload a photo. Gemini will generate a full report across Reuse,
-                    Repair, Donate, Recycle, and Give to the needy.
-                  </Text>
-
-                  {photoUri ? (
-                    <View style={styles.previewWrap}>
-                      <Image
-                        source={{ uri: photoUri }}
-                        style={styles.previewImage}
-                        contentFit="cover"
-                      />
-                      <Pressable
-                        onPress={handleResetFlow}
-                        style={styles.clearPhotoBtn}>
-                        <Ionicons name="close" size={16} color={Palette.white} />
-                      </Pressable>
+                  </View>
+                ) : (
+                  <View style={styles.snapDropzone}>
+                    <View style={styles.snapIconCircle}>
+                      <Ionicons name="camera-outline" size={28} color={Palette.seaweed} />
                     </View>
-                  ) : (
-                    <View style={styles.snapDropzone}>
-                      <View style={styles.snapIconCircle}>
-                        <Ionicons name="camera-outline" size={32} color={Palette.seaweed} />
-                      </View>
-                      <Text style={styles.snapTitle}>Ready when you are</Text>
-                      <Text style={styles.snapSubtitle}>
-                        Good lighting helps Gemini detect condition and recommend the best
-                        second-life path.
-                      </Text>
-                    </View>
-                  )}
+                    <Text style={styles.snapTitle}>Photograph your item</Text>
+                    <Text style={styles.snapSubtitle}>
+                      We&apos;ll analyse it and pre-fill whether to reuse, repair, donate, or
+                      recycle.
+                    </Text>
+                  </View>
+                )}
 
-                  {isAnalysing ? (
-                    <View style={styles.analysingCard}>
-                      <ActivityIndicator size="large" color={Palette.seaweed} />
-                      <Text style={styles.analysingTitle}>
-                        Generating second-life report...
-                      </Text>
-                      <Text style={styles.analysingSub}>
-                        Evaluating Reuse, Repair, Donate, Recycle &amp; Give to the needy
-                      </Text>
-                    </View>
-                  ) : (
-                    <>
-                      <View style={styles.snapActions}>
-                        <Pressable
-                          onPress={handleSnapPhoto}
-                          style={({ pressed }) => [
-                            styles.snapBtnPrimary,
-                            pressed && styles.pressed,
-                          ]}>
-                          <Ionicons name="camera" size={18} color={Palette.white} />
-                          <Text style={styles.snapBtnPrimaryText}>Snap Photo</Text>
-                        </Pressable>
+                <View style={styles.snapActions}>
+                  <Pressable
+                    onPress={handleSnapPhoto}
+                    style={({ pressed }) => [styles.snapBtnPrimary, pressed && styles.pressed]}>
+                    <Ionicons name="camera" size={16} color={Palette.white} />
+                    <Text style={styles.snapBtnPrimaryText}>Snap Photo</Text>
+                  </Pressable>
 
                         <Pressable
                           onPress={handlePickPhoto}
@@ -465,324 +410,253 @@ export default function GiveScreen() {
                 </View>
               ) : null}
 
-              {/* STEP 2: EXPLORE MULTI-TAB GEMINI REPORT */}
-              {step === 'report' && analysisReport && activeReport && activeSuitabilityStyle ? (
-                <View style={styles.reportStack}>
-                  <View style={styles.reportHeroCard}>
-                    <View style={styles.reportHeroRow}>
-                      {photoUri ? (
-                        <Image
-                          source={{ uri: photoUri }}
-                          style={styles.reportThumb}
-                          contentFit="cover"
-                        />
-                      ) : null}
-                      <View style={styles.reportHeroInfo}>
-                        <View style={styles.recommendedPill}>
-                          <Ionicons name="sparkles" size={12} color={Palette.white} />
-                          <Text style={styles.recommendedPillText}>
-                            Top pick: {analysisReport.recommendedIntent}
-                          </Text>
-                        </View>
-                        <Text style={styles.reportItemTitle}>{analysisReport.title}</Text>
-                        <Text style={styles.metaText}>
-                          {analysisReport.category} &middot; {analysisReport.condition}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.reportHeroActions}>
-                      <Pressable
-                        onPress={handleResetFlow}
-                        style={({ pressed }) => [
-                          styles.miniGhostBtn,
-                          pressed && styles.pressed,
-                        ]}>
-                        <Ionicons name="camera-outline" size={14} color={Palette.muted} />
-                        <Text style={styles.miniGhostText}>Snap another</Text>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={handleReanalyse}
-                        disabled={isAnalysing}
-                        style={({ pressed }) => [
-                          styles.miniGhostBtn,
-                          pressed && styles.pressed,
-                        ]}>
-                        <Ionicons name="refresh-outline" size={14} color={Palette.seaweed} />
-                        <Text style={[styles.miniGhostText, { color: Palette.seaweed }]}>
-                          {isAnalysing ? 'Analysing...' : 'Re-analyse'}
-                        </Text>
-                      </Pressable>
+                {analysisReason ? (
+                  <View style={styles.suggestionBox}>
+                    <Ionicons name="sparkles" size={16} color={Palette.seaweed} />
+                    <View style={styles.suggestionTextWrap}>
+                      <Text style={styles.suggestionTitle}>
+                        Suggested: {selectedIntent} &middot; {condition}
+                      </Text>
+                      <Text style={styles.suggestionReason}>{analysisReason}</Text>
                     </View>
                   </View>
+                ) : null}
+              </View>
 
-                  <View style={styles.reportTabsSection}>
-                    <Text style={styles.exploreHeading}>
-                      Explore second-life options
-                    </Text>
-                    <Text style={styles.exploreSub}>
-                      Tap each tab to compare advice, then choose your preferred path.
-                    </Text>
-
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.reportTabsRow}>
-                      {ALL_INTENTS.map((intent) => {
-                        const isActive = activeReportTab === intent;
-                        const isBest = analysisReport.recommendedIntent === intent;
-                        return (
-                          <Pressable
-                            key={intent}
-                            onPress={() => setActiveReportTab(intent)}
-                            style={({ pressed }) => [
-                              styles.reportTabPill,
-                              isActive && styles.reportTabPillActive,
-                              pressed && styles.pressed,
-                            ]}>
-                            {isBest ? (
-                              <Ionicons
-                                name="sparkles"
-                                size={13}
-                                color={isActive ? Palette.white : Palette.seaweed}
-                              />
-                            ) : null}
-                            <Text
-                              style={[
-                                styles.reportTabText,
-                                isActive && styles.reportTabTextActive,
-                              ]}>
-                              {intent}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </ScrollView>
+              <View style={styles.formCard}>
+                {error ? (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>{error}</Text>
                   </View>
+                ) : null}
 
-                  <View style={styles.reportDetailCard}>
-                    <View style={styles.reportDetailHeader}>
-                      <Text style={styles.reportDetailTitle}>{activeReport.intent}</Text>
-                      <View
-                        style={[
-                          styles.suitabilityBadge,
-                          { backgroundColor: activeSuitabilityStyle.bg },
-                        ]}>
-                        <Text
-                          style={[
-                            styles.suitabilityText,
-                            { color: activeSuitabilityStyle.text },
-                          ]}>
-                          {activeReport.suitability}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={styles.reportSummary}>{activeReport.summary}</Text>
-
-                    <View style={styles.stepsBlock}>
-                      <Text style={styles.stepsHeading}>Suggested steps</Text>
-                      {activeReport.steps.map((tip, i) => (
-                        <View key={`${activeReport.intent}-${i}`} style={styles.tipRow}>
-                          <View style={styles.tipBullet}>
-                            <Text style={styles.tipBulletText}>{i + 1}</Text>
-                          </View>
-                          <Text style={styles.tipText}>{tip}</Text>
-                        </View>
-                      ))}
-                    </View>
-
-                    <View style={styles.impactBox}>
-                      <Ionicons name="leaf-outline" size={16} color={Palette.seaweed} />
-                      <Text style={styles.impactText}>{activeReport.impact}</Text>
-                    </View>
-                  </View>
-
-                  <Pressable
-                    onPress={handleChoosePathAndContinue}
-                    style={({ pressed }) => [styles.submitBtn, pressed && styles.pressed]}>
-                    <Text style={styles.submitBtnText}>
-                      Choose &ldquo;{activeReportTab}&rdquo; &amp; Continue &rarr;
-                    </Text>
-                  </Pressable>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Item Title *</Text>
+                  <TextInput
+                    value={title}
+                    onChangeText={(v) => {
+                      setTitle(v);
+                      if (error) setError(null);
+                    }}
+                    placeholder="e.g., Wooden Study Desk"
+                    placeholderTextColor={Palette.muted}
+                    style={styles.input}
+                  />
                 </View>
-              ) : null}
 
-              {/* STEP 3: FINAL LISTING PAGE */}
-              {step === 'form' ? (
-                <View style={styles.formCard}>
-                  <View style={styles.formTopBar}>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Second-Life Path</Text>
+                  <View style={styles.wrapRow}>
+                    {INTENTS.map((item) => {
+                      const active = selectedIntent === item;
+                      return (
+                        <Pressable
+                          key={item}
+                          onPress={() => setSelectedIntent(item)}
+                          style={[styles.chip, active && styles.chipSeaweedActive]}>
+                          <Text
+                            style={[
+                              styles.chipText,
+                              active && styles.chipTextWhite,
+                            ]}>
+                            {item}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={styles.label}>Category</Text>
+                  <View style={styles.wrapRow}>
+                    {CATEGORIES.map((cat) => {
+                      const active = category === cat;
+                      return (
+                        <Pressable
+                          key={cat}
+                          onPress={() => setCategory(cat)}
+                          style={[styles.chip, active && styles.chipTealActive]}>
+                          <Text
+                            style={[
+                              styles.chipText,
+                              active && styles.chipTextWhite,
+                            ]}>
+                            {cat}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={styles.label}>Condition</Text>
+                  <View style={styles.wrapRow}>
+                    {CONDITIONS.map((cond) => {
+                      const active = condition === cond;
+                      return (
+                        <Pressable
+                          key={cond}
+                          onPress={() => setCondition(cond)}
+                          style={[styles.chip, active && styles.chipMintActive]}>
+                          <Text
+                            style={[
+                              styles.chipText,
+                              active && { color: Palette.ink },
+                            ]}>
+                            {cond}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.field}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>Pickup Location</Text>
                     <Pressable
-                      onPress={() => setStep(analysisReport ? 'report' : 'snap')}
-                      style={({ pressed }) => [
-                        styles.backLinkBtn,
-                        pressed && styles.pressed,
-                      ]}>
-                      <Ionicons name="arrow-back" size={16} color={Palette.seaweed} />
-                      <Text style={styles.backLinkText}>
-                        {analysisReport ? 'Back to Report' : 'Back to Snap'}
+                      onPress={() => openInGoogleMaps(location)}
+                      style={({ pressed }) => [styles.mapLinkBtn, pressed && styles.pressed]}>
+                      <Ionicons name="location-outline" size={14} color={Palette.seaweed} />
+                      <Text style={styles.mapLinkText}>
+                        {location.trim() ? 'Preview in Google Maps' : 'Open Google Maps'}
                       </Text>
                     </Pressable>
-
-                    <View style={styles.chosenPathPill}>
-                      <Text style={styles.chosenPathText}>{selectedIntent}</Text>
-                    </View>
                   </View>
-
-                  <Text style={styles.formHeading}>Finalize &amp; Publish</Text>
-
-                  {photoUri ? (
-                    <Image
-                      source={{ uri: photoUri }}
-                      style={styles.formPreviewImage}
-                      contentFit="cover"
-                    />
-                  ) : null}
-
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Item Title *</Text>
-                    <TextInput
-                      value={title}
-                      onChangeText={(v) => {
-                        setTitle(v);
-                        if (error) setError(null);
-                      }}
-                      placeholder="e.g., Wooden Study Desk"
-                      placeholderTextColor={Palette.muted}
-                      style={styles.input}
-                    />
-                  </View>
-
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Second-Life Path</Text>
-                    <View style={styles.wrapRow}>
-                      {ALL_INTENTS.map((item) => {
-                        const active = selectedIntent === item;
-                        return (
-                          <Pressable
-                            key={item}
-                            onPress={() => setSelectedIntent(item)}
-                            style={[styles.chip, active && styles.chipSeaweedActive]}>
-                            <Text
-                              style={[
-                                styles.chipText,
-                                active && styles.chipTextWhite,
-                              ]}>
-                              {item}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Category</Text>
-                    <View style={styles.wrapRow}>
-                      {CATEGORIES.map((cat) => {
-                        const active = category === cat;
-                        return (
-                          <Pressable
-                            key={cat}
-                            onPress={() => setCategory(cat)}
-                            style={[styles.chip, active && styles.chipTealActive]}>
-                            <Text
-                              style={[
-                                styles.chipText,
-                                active && styles.chipTextWhite,
-                              ]}>
-                              {cat}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Condition</Text>
-                    <View style={styles.wrapRow}>
-                      {CONDITIONS.map((cond) => {
-                        const active = condition === cond;
-                        return (
-                          <Pressable
-                            key={cond}
-                            onPress={() => setCondition(cond)}
-                            style={[styles.chip, active && styles.chipMintActive]}>
-                            <Text
-                              style={[
-                                styles.chipText,
-                                active && { color: Palette.ink },
-                              ]}>
-                              {cond}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  <View style={styles.field}>
-                    <View style={styles.labelRow}>
-                      <Text style={styles.label}>Pickup Location</Text>
-                      <Pressable
-                        onPress={() => openInGoogleMaps(location)}
-                        style={({ pressed }) => [
-                          styles.mapLinkBtn,
-                          pressed && styles.pressed,
-                        ]}>
-                        <Ionicons name="location-outline" size={14} color={Palette.seaweed} />
-                        <Text style={styles.mapLinkText}>
-                          {location.trim() ? 'Preview in Google Maps' : 'Open Google Maps'}
-                        </Text>
-                      </Pressable>
-                    </View>
-                    <TextInput
-                      value={location}
-                      onChangeText={setLocation}
-                      placeholder="Address, landmark, or Google Maps link..."
-                      placeholderTextColor={Palette.muted}
-                      style={styles.input}
-                    />
-                  </View>
-
-                  <View style={styles.field}>
-                    <Text style={styles.label}>Description</Text>
-                    <TextInput
-                      value={description}
-                      onChangeText={setDescription}
-                      placeholder="Describe the item, dimensions, pickup notes..."
-                      placeholderTextColor={Palette.muted}
-                      multiline
-                      numberOfLines={4}
-                      textAlignVertical="top"
-                      style={[styles.input, styles.textArea]}
-                    />
-                  </View>
-
-                  <Pressable
-                    onPress={handlePublish}
-                    style={({ pressed }) => [styles.submitBtn, pressed && styles.pressed]}>
-                    <Ionicons name="checkmark-circle-outline" size={18} color={Palette.white} />
-                    <Text style={styles.submitBtnText}>Publish Item</Text>
-                  </Pressable>
+                  <TextInput
+                    value={location}
+                    onChangeText={setLocation}
+                    placeholder="Address, landmark, or Google Maps link..."
+                    placeholderTextColor={Palette.muted}
+                    style={styles.input}
+                  />
                 </View>
-              ) : null}
+
+                <View style={styles.field}>
+                  <Text style={styles.label}>Description</Text>
+                  <TextInput
+                    value={description}
+                    onChangeText={setDescription}
+                    placeholder="Describe the item, dimensions, pickup notes..."
+                    placeholderTextColor={Palette.muted}
+                    multiline
+                    numberOfLines={4}
+                    textAlignVertical="top"
+                    style={[styles.input, styles.textArea]}
+                  />
+                </View>
+
+                <Pressable
+                  onPress={handlePublish}
+                  style={({ pressed }) => [styles.submitBtn, pressed && styles.pressed]}>
+                  <Ionicons name="checkmark-circle-outline" size={18} color={Palette.white} />
+                  <Text style={styles.submitBtnText}>Publish Item</Text>
+                </Pressable>
+              </View>
             </View>
           ) : (
             <View style={styles.manageSection}>
+              <View style={styles.autoSaveCard}>
+                <View style={styles.autoSaveTextWrap}>
+                  <Text style={styles.autoSaveTitle}>Auto-save scans &amp; drafts</Text>
+                  <Text style={styles.autoSaveSub}>
+                    Automatically save your Gemini report &amp; progress if you step away.
+                  </Text>
+                </View>
+                <Switch
+                  value={autoSaveEnabled}
+                  onValueChange={setAutoSaveEnabled}
+                  trackColor={{ false: Palette.border, true: Palette.mintLeaf }}
+                  thumbColor={autoSaveEnabled ? Palette.seaweed : Palette.white}
+                />
+              </View>
+
               <Text style={styles.sectionHeading}>
-                Published Items ({items.length})
+                Saved Drafts &amp; Reports ({savedHistory.length})
               </Text>
 
-              {items.length === 0 ? (
+              {savedHistory.length === 0 ? (
                 <View style={styles.emptyBox}>
-                  <Text style={styles.emptyText}>No items published yet.</Text>
+                  <Text style={styles.emptyText}>
+                    No saved drafts yet. Snap an item or tap &ldquo;Save for Later&rdquo; to
+                    pick up right where you left off.
+                  </Text>
                 </View>
               ) : (
                 <View style={styles.cardList}>
-                  {items.map((item) => (
+                  {savedHistory.map((entry) => (
+                    <View key={entry.id} style={styles.card}>
+                      {entry.photoUri ? (
+                        <Image
+                          source={{ uri: entry.photoUri }}
+                          style={styles.cardThumb}
+                          contentFit="cover"
+                        />
+                      ) : null}
+                      <View style={styles.cardTop}>
+                        <View
+                          style={[
+                            styles.badge,
+                            entry.savedMode === 'auto' ? styles.badgeTeal : styles.badgeMint,
+                          ]}>
+                          <Text style={styles.badgeText}>
+                            {entry.savedMode === 'auto' ? 'Auto-saved' : 'Saved'}
+                          </Text>
+                        </View>
+                        <Text style={styles.metaText}>
+                          {entry.intent} &middot; {entry.category}
+                        </Text>
+                      </View>
+                      <Text style={styles.cardTitle}>{entry.title}</Text>
+                      {entry.description ? (
+                        <Text style={styles.description} numberOfLines={2}>
+                          {entry.description}
+                        </Text>
+                      ) : null}
+                      <Text style={styles.metaText}>
+                        Last saved {new Date(entry.updatedAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </Text>
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          onPress={() => handleResumeSaved(entry)}
+                          style={({ pressed }) => [
+                            styles.approveBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <Text style={styles.approveBtnText}>Continue &rarr;</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => deleteSavedHistory(entry.id)}
+                          style={({ pressed }) => [
+                            styles.removeBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <Text style={styles.removeBtnText}>Delete</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              <Text style={[styles.sectionHeading, { marginTop: 10 }]}>
+                My Published Donations ({myPublishedItems.length})
+              </Text>
+
+              {myPublishedItems.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.emptyText}>
+                    No donations published yet. Only items chosen for Donate are posted publicly.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.cardList}>
+                  {myPublishedItems.map((item) => (
                     <View key={item.id} style={styles.card}>
                       {item.photoUri ? (
                         <Image
@@ -809,6 +683,14 @@ export default function GiveScreen() {
                       <Text style={styles.description}>
                         {item.description || 'No description provided.'}
                       </Text>
+                      {item.clearByDeadline ? (
+                        <View style={styles.deadlineTag}>
+                          <Ionicons name="time-outline" size={14} color={Palette.seaweed} />
+                          <Text style={styles.deadlineTagText}>
+                            Aim to clear by {item.clearByDeadline}
+                          </Text>
+                        </View>
+                      ) : null}
                       <View style={styles.cardBottom}>
                         <View style={styles.locationMetaWrap}>
                           <Text style={styles.metaText}>{item.condition}</Text>
@@ -832,14 +714,25 @@ export default function GiveScreen() {
                             <Text style={styles.metaText}>&middot; N/A</Text>
                           )}
                         </View>
-                        <Pressable
-                          onPress={() => deleteItem(item.id)}
-                          style={({ pressed }) => [
-                            styles.removeBtn,
-                            pressed && styles.pressed,
-                          ]}>
-                          <Text style={styles.removeBtnText}>Remove</Text>
-                        </Pressable>
+                        <View style={styles.cardBtnGroup}>
+                          <Pressable
+                            onPress={() => handleStartEditItem(item)}
+                            style={({ pressed }) => [
+                              styles.editBtn,
+                              pressed && styles.pressed,
+                            ]}>
+                            <Ionicons name="create-outline" size={14} color={Palette.seaweed} />
+                            <Text style={styles.editBtnText}>Edit</Text>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => deleteItem(item.id)}
+                            style={({ pressed }) => [
+                              styles.removeBtn,
+                              pressed && styles.pressed,
+                            ]}>
+                            <Text style={styles.removeBtnText}>Delete</Text>
+                          </Pressable>
+                        </View>
                       </View>
                     </View>
                   ))}
@@ -847,18 +740,22 @@ export default function GiveScreen() {
               )}
 
               <Text style={[styles.sectionHeading, { marginTop: 10 }]}>
-                Incoming Requests ({requests.length})
+                Incoming Requests ({incomingRequests.length})
+              </Text>
+              <Text style={styles.priorityNote}>
+                Organisations are prioritized first; if unclaimed before the deadline,
+                individual user requests are next in line.
               </Text>
 
-              {requests.length === 0 ? (
+              {incomingRequests.length === 0 ? (
                 <View style={styles.emptyBox}>
                   <Text style={styles.emptyText}>
-                    No requests received yet. Request an item in the Needs tab to test.
+                    No requests received on your donations yet.
                   </Text>
                 </View>
               ) : (
                 <View style={styles.cardList}>
-                  {requests.map((req) => (
+                  {incomingRequests.map((req) => (
                     <View key={req.id} style={styles.card}>
                       <View style={styles.cardTop}>
                         <Text style={styles.cardTitle}>{req.itemTitle}</Text>
@@ -880,13 +777,38 @@ export default function GiveScreen() {
                           </Text>
                         </View>
                       </View>
+                      <View style={styles.priorityRow}>
+                        <View
+                          style={[
+                            styles.priorityBadge,
+                            req.requesterType === 'organisation'
+                              ? styles.priorityBadgeOrg
+                              : styles.priorityBadgeUser,
+                          ]}>
+                          <Text
+                            style={[
+                              styles.priorityBadgeText,
+                              req.requesterType === 'organisation' && { color: Palette.white },
+                            ]}>
+                            {req.isAutoMatch
+                              ? 'Auto-Matched · Organisation'
+                              : req.requesterType === 'organisation'
+                                ? 'Priority · Organisation'
+                                : 'After Deadline · Individual'}
+                          </Text>
+                        </View>
+                      </View>
                       <Text style={styles.metaText}>
                         Requested by {req.requesterName}
                       </Text>
                       {req.message ? (
                         <Text style={styles.quote}>&ldquo;{req.message}&rdquo;</Text>
                       ) : null}
-                      {req.status === 'pending' ? (
+                      {req.status === 'pending' && req.isAutoMatch ? (
+                        <Text style={styles.autoMatchWaitText}>
+                          Waiting for {req.requesterName} to confirm whether to continue.
+                        </Text>
+                      ) : req.status === 'pending' ? (
                         <View style={styles.actionRow}>
                           <Pressable
                             onPress={() => updateRequestStatus(req.id, 'approved')}
@@ -1223,205 +1145,55 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Palette.muted,
   },
-  reportStack: {
-    gap: 14,
-  },
-  reportHeroCard: {
-    backgroundColor: Palette.white,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 16,
-    padding: 14,
-    gap: 12,
-  },
-  reportHeroRow: {
+  analysingBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  reportThumb: {
-    width: 72,
-    height: 72,
-    borderRadius: 12,
+    gap: 10,
     backgroundColor: Palette.surfaceTint,
+    borderRadius: 10,
+    padding: 12,
   },
-  reportHeroInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  recommendedPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Palette.seaweed,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  recommendedPillText: {
-    color: Palette.white,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  reportItemTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 20,
-    fontWeight: '700',
-    color: Palette.ink,
-  },
-  reportHeroActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: Palette.surfaceTint,
-    paddingTop: 10,
-  },
-  miniGhostBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 2,
-  },
-  miniGhostText: {
+  analysingText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: Palette.muted,
-  },
-  reportTabsSection: {
-    gap: 6,
-  },
-  exploreHeading: {
-    fontFamily: Fonts.serif,
-    fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '500',
     color: Palette.ink,
   },
-  exploreSub: {
-    fontSize: 13,
-    color: Palette.muted,
-    marginBottom: 4,
-  },
-  reportTabsRow: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  reportTabPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 15,
-    paddingVertical: 9,
-    borderRadius: 999,
-    backgroundColor: Palette.white,
-    borderWidth: 1.5,
-    borderColor: Palette.border,
-  },
-  reportTabPillActive: {
-    backgroundColor: Palette.seaweed,
-    borderColor: Palette.seaweed,
-  },
-  reportTabText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Palette.ink,
-  },
-  reportTabTextActive: {
-    color: Palette.white,
-  },
-  reportDetailCard: {
-    backgroundColor: Palette.white,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    borderRadius: 16,
-    padding: 18,
-    gap: 14,
-  },
-  reportDetailHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  reportDetailTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 22,
-    fontWeight: '700',
-    color: Palette.ink,
-  },
-  suitabilityBadge: {
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  suitabilityText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  reportSummary: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: Palette.ink,
-  },
-  stepsBlock: {
-    gap: 8,
-  },
-  stepsHeading: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  tipRow: {
+  suggestionBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-  },
-  tipBullet: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(89, 201, 165, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  tipBulletText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Palette.ink,
-  },
-  tipText: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
-    color: Palette.ink,
-  },
-  impactBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Palette.surfaceTint,
+    backgroundColor: 'rgba(89, 201, 165, 0.2)',
     borderWidth: 1,
-    borderColor: Palette.mintLeaf,
+    borderColor: '#F3D299',
     borderRadius: 12,
     padding: 12,
   },
-  impactText: {
+  suggestionTextWrap: {
     flex: 1,
+    gap: 2,
+  },
+  suggestionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  suggestionReason: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '500',
-    color: Palette.ink,
+    color: Palette.muted,
   },
   formCard: {
     backgroundColor: Palette.white,
     borderWidth: 1,
     borderColor: Palette.border,
-    borderRadius: 16,
-    padding: 18,
-    gap: 16,
+    borderRadius: 10,
+    padding: 10,
+  },
+  impactNoteText: {
+    flex: 1,
+    fontSize: 13,
+    color: Palette.ink,
+    fontWeight: '500',
   },
   formTopBar: {
     flexDirection: 'row',
@@ -1475,6 +1247,39 @@ const styles = StyleSheet.create({
   },
   field: {
     gap: 8,
+  },
+  deadlineCard: {
+    backgroundColor: Palette.surfaceTint,
+    borderWidth: 1,
+    borderColor: Palette.mintLeaf,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+  },
+  deadlineHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  deadlineHint: {
+    fontSize: 13,
+    color: Palette.muted,
+    marginTop: -4,
+  },
+  deadlineTag: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(89, 201, 165, 0.2)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  deadlineTagText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Palette.ink,
   },
   labelRow: {
     flexDirection: 'row',
@@ -1590,9 +1395,60 @@ const styles = StyleSheet.create({
   manageSection: {
     gap: 12,
   },
+  autoSaveCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: Palette.white,
+    borderWidth: 1,
+    borderColor: Palette.mintLeaf,
+    borderRadius: 14,
+    padding: 14,
+  },
+  autoSaveTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  autoSaveTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  autoSaveSub: {
+    fontSize: 13,
+    color: Palette.muted,
+    lineHeight: 18,
+  },
   sectionHeading: {
     fontFamily: Fonts.serif,
     fontSize: 20,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  priorityNote: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: Palette.muted,
+    marginTop: -6,
+  },
+  priorityRow: {
+    flexDirection: 'row',
+    marginTop: 2,
+  },
+  priorityBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  priorityBadgeOrg: {
+    backgroundColor: Palette.seaweed,
+  },
+  priorityBadgeUser: {
+    backgroundColor: 'rgba(89, 201, 165, 0.25)',
+  },
+  priorityBadgeText: {
+    fontSize: 11,
     fontWeight: '700',
     color: Palette.ink,
   },
@@ -1662,11 +1518,38 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     color: Palette.ink,
   },
+  autoMatchWaitText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.seaweed,
+    marginTop: 4,
+  },
   cardBottom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 6,
+  },
+  cardBtnGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Palette.surfaceTint,
+    borderWidth: 1,
+    borderColor: Palette.seaweed,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  editBtnText: {
+    color: Palette.seaweed,
+    fontSize: 13,
+    fontWeight: '600',
   },
   removeBtn: {
     backgroundColor: Palette.dangerBg,

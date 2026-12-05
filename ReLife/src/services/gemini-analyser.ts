@@ -13,6 +13,7 @@ export interface PathReport {
   summary: string;
   steps: string[];
   impact: string;
+  safetyNote: string;
 }
 
 export interface ItemAnalysisResult {
@@ -20,6 +21,8 @@ export interface ItemAnalysisResult {
   category: ItemCategory;
   condition: ItemCondition;
   recommendedIntent: ItemIntent;
+  isGeneralWaste: boolean;
+  disposalAdvice: string;
   description: string;
   reports: Record<ItemIntent, PathReport>;
 }
@@ -40,7 +43,6 @@ export const ALL_INTENTS: ItemIntent[] = [
   'Repair',
   'Donate',
   'Recycle',
-  'Give to the needy',
 ];
 
 const VALID_SUITABILITY: PathSuitability[] = [
@@ -72,6 +74,16 @@ const ITEM_REPORT_SCHEMA = {
       enum: ALL_INTENTS,
       description: 'The single best second-life path for this item.',
     },
+    isGeneralWaste: {
+      type: 'boolean',
+      description:
+        'True ONLY if the item is unusable trash/general waste (e.g. crumpled/used tissue, soiled napkins, food scraps, heavily soiled food packaging, used hygiene items, broken unusable debris) that should NOT be reused, repaired, donated, or recycled.',
+    },
+    disposalAdvice: {
+      type: 'string',
+      description:
+        'Short 1-2 sentence responsible disposal note (especially important if isGeneralWaste is true, e.g., dispose in a general waste bin rather than Singapore Bloobins).',
+    },
     description: {
       type: 'string',
       description:
@@ -80,7 +92,7 @@ const ITEM_REPORT_SCHEMA = {
     pathReports: {
       type: 'array',
       description:
-        'Exactly 5 entries, one for each path: Reuse, Repair, Donate, Recycle, Give to the needy.',
+        'Exactly 4 entries, one for each path: Reuse, Repair, Donate, Recycle.',
       items: {
         type: 'object',
         properties: {
@@ -105,8 +117,13 @@ const ITEM_REPORT_SCHEMA = {
             type: 'string',
             description: '1 short sentence on the sustainability or community impact.',
           },
+          safetyNote: {
+            type: 'string',
+            description:
+              '1 concise safety or hygiene risk reminder specific to this item and path (e.g., BPA/microplastics or hot-liquid risks for reused plastic bottles, electrical/battery hazards, sharp edges, mould, or structural wear).',
+          },
         },
-        required: ['intent', 'suitability', 'summary', 'steps', 'impact'],
+        required: ['intent', 'suitability', 'summary', 'steps', 'impact', 'safetyNote'],
       },
     },
   },
@@ -115,6 +132,8 @@ const ITEM_REPORT_SCHEMA = {
     'category',
     'condition',
     'recommendedIntent',
+    'isGeneralWaste',
+    'disposalAdvice',
     'description',
     'pathReports',
   ],
@@ -154,6 +173,13 @@ function extractTextFromInteraction(payload: unknown): string | null {
 }
 
 function buildFallbackReport(intent: ItemIntent, isRecommended: boolean): PathReport {
+  const defaultSafety =
+    intent === 'Reuse'
+      ? 'Inspect for cracks, mould, worn coatings, or sharp edges before reusing. Avoid reusing scratched or old plastics for hot food or drinks.'
+      : intent === 'Repair'
+        ? 'Unplug powered items and wear protective gear where needed; use a qualified workshop for electrical or battery faults.'
+        : 'Clean the item and check for sharp edges, leaks, or hazardous batteries before handing it off.';
+
   return {
     intent,
     suitability: isRecommended ? 'Best Match' : 'Possible',
@@ -163,6 +189,7 @@ function buildFallbackReport(intent: ItemIntent, isRecommended: boolean): PathRe
       'Add clear pickup notes and location details.',
     ],
     impact: 'Keeps usable materials out of landfill and supports circular sharing.',
+    safetyNote: defaultSafety,
   };
 }
 
@@ -211,6 +238,10 @@ function normalizeResult(raw: Record<string, unknown>): ItemAnalysisResult {
           typeof item.impact === 'string' && item.impact.trim()
             ? item.impact.trim()
             : buildFallbackReport(intent, intent === recommendedIntent).impact,
+        safetyNote:
+          typeof item.safetyNote === 'string' && item.safetyNote.trim()
+            ? item.safetyNote.trim()
+            : buildFallbackReport(intent, intent === recommendedIntent).safetyNote,
       };
     }
   }
@@ -221,12 +252,33 @@ function normalizeResult(raw: Record<string, unknown>): ItemAnalysisResult {
     }
   }
 
+  const allNotIdeal = ALL_INTENTS.every(
+    (intent) => reports[intent]?.suitability === 'Not Ideal'
+  );
+  const isGeneralWaste = Boolean(raw.isGeneralWaste) || allNotIdeal;
+
+  if (isGeneralWaste) {
+    for (const intent of ALL_INTENTS) {
+      reports[intent] = {
+        ...reports[intent],
+        suitability: 'Not Ideal',
+      };
+    }
+  }
+
   return {
     title:
       typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : 'Pre-loved Item',
     category,
     condition,
     recommendedIntent,
+    isGeneralWaste,
+    disposalAdvice:
+      typeof raw.disposalAdvice === 'string' && raw.disposalAdvice.trim()
+        ? raw.disposalAdvice.trim()
+        : isGeneralWaste
+          ? 'This item is general waste and cannot be donated, reused, repaired, or placed in recycling bins. Please dispose of it responsibly in a general waste bin.'
+          : 'Follow the recommended second-life option above to keep this item out of landfill.',
     description:
       typeof raw.description === 'string' && raw.description.trim()
         ? raw.description.trim()
@@ -275,10 +327,14 @@ export async function analyseItemPhoto({
   }
 
   const prompt =
-    'You are ReLife, a circular-economy sustainability assistant. ' +
-    'Inspect this photo of an unwanted item and generate a structured second-life report. ' +
-    'Evaluate ALL FIVE options in pathReports: Reuse, Repair, Donate, Recycle, and Give to the needy (orphanages, shelters, community groups). ' +
-    'Mark the single best option as recommendedIntent and give practical, specific advice tailored to the photographed item. ' +
+    'You are a strict circular-economy sustainability assistant in Singapore (following Singapore NEA recycling guidelines). ' +
+    'Inspect this photo of an item and generate a structured second-life report. ' +
+    'Evaluate ALL FOUR options in pathReports: Reuse, Repair, Donate (charities, orphanages, shelters), and Recycle. ' +
+    'CRITICAL RULES: ' +
+    '1) Be honest and strict. If the item is unusable trash or soiled/hygiene waste (such as crumpled/used tissue paper, paper towels, used napkins, food waste, greasy/soiled food containers, used personal hygiene items, broken shards), set isGeneralWaste=true and mark ALL unsuitable paths as suitability="Not Ideal". ' +
+    '2) Remember Singapore NEA rules: used tissues, paper towels, and contaminated paper CANNOT go into Bloobin recycling bins and MUST NOT be donated or reused. ' +
+    '3) Only mark Donate as Best Match / Good Option / Possible if the item is genuinely clean, safe, and usable by another person or organisation. ' +
+    '4) Always include a clear safetyNote reminding the user of hygiene, material, or safety risks. ' +
     'Return JSON matching the requested schema.';
 
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {

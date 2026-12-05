@@ -1,8 +1,9 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Palette } from '@/constants/theme';
+import { Palette } from '@/constants/theme';
 import { useReLifeStore } from '@/context/relife-store';
 
 export function RelifeHeader() {
@@ -24,9 +25,13 @@ export function RelifeHeader() {
     <View style={styles.header}>
       <Pressable
         onPress={() => router.navigate('/')}
+        accessibilityLabel="Go to Home"
         style={({ pressed }) => [styles.brandBtn, pressed && styles.pressed]}>
-        <MaterialCommunityIcons name="recycle" size={22} color={Palette.seaweed} />
-        <Text style={styles.brandText}>ReLife</Text>
+        <Image
+          source={require('@/assets/images/Logo.jpg')}
+          style={styles.brandLogo}
+          contentFit="contain"
+        />
       </Pressable>
 
       <View style={styles.rightActions}>
@@ -62,7 +67,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 10,
     backgroundColor: Palette.white,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(89, 201, 165, 0.28)',
@@ -70,14 +75,11 @@ const styles = StyleSheet.create({
   brandBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
   },
-  brandText: {
-    fontFamily: Fonts.serif,
-    fontSize: 22,
-    fontWeight: '700',
-    color: Palette.ink,
-    letterSpacing: -0.3,
+  brandLogo: {
+    width: 112,
+    height: 44,
+    borderRadius: 10,
   },
   rightActions: {
     flexDirection: 'row',
