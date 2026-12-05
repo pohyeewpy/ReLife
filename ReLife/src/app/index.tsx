@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RelifeHeader } from '@/components/relife-header';
 import { Fonts, MaxContentWidth, Palette } from '@/constants/theme';
 import { ItemIntent, useReLifeStore } from '@/context/relife-store';
+import { openInGoogleMaps } from '@/utils/maps';
 
 const INTENT_PILLS: {
   label: ItemIntent;
@@ -28,25 +29,45 @@ const INTENT_PILLS: {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { currentUser, items, requests, setSelectedIntent } = useReLifeStore();
+  const { currentUser, items, requests, setSelectedIntent, openAuthModal } = useReLifeStore();
 
   const availableItems = items.filter((item) => item.status === 'available');
 
   const handleGivePress = () => {
     if (!currentUser) {
-      router.push('/auth?redirect=/give');
+      openAuthModal({
+        defaultAccountType: 'user',
+        reason: 'Sign up or log in as an Individual to snap & give an item.',
+        onSuccess: () => router.navigate('/give'),
+      });
       return;
     }
-    router.push('/give');
+    router.navigate('/give');
   };
 
   const handleIntentPress = (intent: ItemIntent) => {
     setSelectedIntent(intent);
     if (!currentUser) {
-      router.push('/auth?redirect=/give');
+      openAuthModal({
+        defaultAccountType: 'user',
+        reason: 'Sign up or log in as an Individual to snap & give an item.',
+        onSuccess: () => router.navigate('/give'),
+      });
       return;
     }
-    router.push('/give');
+    router.navigate('/give');
+  };
+
+  const handleHomeRequestPress = (itemTitle: string) => {
+    if (!currentUser) {
+      openAuthModal({
+        defaultAccountType: 'organisation',
+        reason: `Sign up or log in as an Organisation to request "${itemTitle}".`,
+        onSuccess: () => router.navigate('/needs'),
+      });
+      return;
+    }
+    router.navigate('/needs');
   };
 
   return (
@@ -97,7 +118,7 @@ export default function HomeScreen() {
               </Pressable>
 
               <Pressable
-                onPress={() => router.push('/needs')}
+                onPress={() => router.navigate('/needs')}
                 style={({ pressed }) => [
                   styles.pillBtn,
                   styles.pillBtnSecondary,
@@ -137,7 +158,7 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Organisations need</Text>
               <Pressable
-                onPress={() => router.push('/needs')}
+                onPress={() => router.navigate('/needs')}
                 style={({ pressed }) => pressed && styles.pressed}>
                 <Text style={styles.sectionLink}>All needs &rarr;</Text>
               </Pressable>
@@ -205,11 +226,28 @@ export default function HomeScreen() {
                       <Text style={styles.cardDescription}>{item.description}</Text>
                     ) : null}
                     <View style={styles.cardFooter}>
-                      <Text style={styles.cardMeta}>
-                        {item.condition} &middot; {item.location || 'Local pickup'}
-                      </Text>
+                      <View style={styles.footerLocationWrap}>
+                        <Text style={styles.cardMeta}>{item.condition}</Text>
+                        {item.location ? (
+                          <Pressable
+                            onPress={() => openInGoogleMaps(item.location)}
+                            style={({ pressed }) => [
+                              styles.mapLinkInline,
+                              pressed && styles.pressed,
+                            ]}>
+                            <Ionicons
+                              name="location-outline"
+                              size={14}
+                              color={Palette.seaweed}
+                            />
+                            <Text style={styles.mapLinkInlineText} numberOfLines={1}>
+                              {item.location}
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
                       <Pressable
-                        onPress={() => router.push('/needs')}
+                        onPress={() => handleHomeRequestPress(item.title)}
                         style={({ pressed }) => [styles.smallOutlineBtn, pressed && styles.pressed]}>
                         <Text style={styles.smallOutlineBtnText}>Request</Text>
                       </Pressable>
@@ -406,7 +444,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginTop: 6,
+  },
+  footerLocationWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  mapLinkInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 1,
+  },
+  mapLinkInlineText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.seaweed,
+    textDecorationLine: 'underline',
+    flexShrink: 1,
   },
   statusBadge: {
     paddingHorizontal: 10,

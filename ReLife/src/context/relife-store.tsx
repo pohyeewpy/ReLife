@@ -1,11 +1,11 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
-export type UserRole = 'publisher' | 'requester';
+export type AccountType = 'user' | 'organisation';
 
 export interface AuthUser {
   name: string;
   email: string;
-  role: UserRole;
+  accountType: AccountType;
 }
 
 export type ItemCategory =
@@ -39,6 +39,7 @@ export interface ReLifeRequest {
   itemId: string;
   itemTitle: string;
   requesterName: string;
+  requesterType: AccountType;
   message: string;
   status: 'pending' | 'approved' | 'declined';
   createdAt: string;
@@ -57,24 +58,34 @@ interface AddItemInput {
 interface SignInInput {
   name?: string;
   email: string;
-  role?: UserRole;
+  accountType: AccountType;
+}
+
+export interface AuthPromptOptions {
+  defaultAccountType?: AccountType;
+  reason?: string;
+  onSuccess?: (user: AuthUser) => void;
 }
 
 interface ReLifeContextValue {
   currentUser: AuthUser | null;
-  role: UserRole;
+  accountType: AccountType;
   userName: string;
-  signIn: (input: SignInInput) => void;
+  authModalVisible: boolean;
+  authModalDefaultType: AccountType;
+  authModalReason: string | null;
+  openAuthModal: (options?: AuthPromptOptions) => void;
+  closeAuthModal: () => void;
+  signIn: (input: SignInInput) => AuthUser;
   signOut: () => void;
-  toggleRole: () => void;
-  setRole: (role: UserRole) => void;
+  setAccountType: (type: AccountType) => void;
   items: ReLifeItem[];
   requests: ReLifeRequest[];
   selectedIntent: ItemIntent;
   setSelectedIntent: (intent: ItemIntent) => void;
   addItem: (input: AddItemInput) => ReLifeItem;
   deleteItem: (id: string) => void;
-  createRequest: (itemId: string, message: string) => boolean;
+  createRequest: (itemId: string, message: string, requesterOverride?: AuthUser) => boolean;
   updateRequestStatus: (requestId: string, status: 'approved' | 'declined') => void;
 }
 
@@ -87,7 +98,7 @@ const INITIAL_ITEMS: ReLifeItem[] = [
     intent: 'Reuse',
     location: 'North District',
     description: 'Sturdy oak desk, minor scratches on the surface. Great for students.',
-    publisherName: 'Alex (Publisher)',
+    publisherName: 'Alex Tan',
     status: 'available',
     createdAt: '2026-12-01T09:00:00.000Z',
   },
@@ -99,7 +110,7 @@ const INITIAL_ITEMS: ReLifeItem[] = [
     intent: 'Donate',
     location: 'Central Park Area',
     description: 'Outgrown by my kid. Brakes and tires recently checked.',
-    publisherName: 'Alex (Publisher)',
+    publisherName: 'Alex Tan',
     status: 'available',
     createdAt: '2026-12-03T14:30:00.000Z',
   },
@@ -111,43 +122,60 @@ const ReLifeContext = createContext<ReLifeContextValue | null>(null);
 
 export function ReLifeProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [role, setRoleState] = useState<UserRole>('publisher');
+  const [accountType, setAccountTypeState] = useState<AccountType>('user');
   const [items, setItems] = useState<ReLifeItem[]>(INITIAL_ITEMS);
   const [requests, setRequests] = useState<ReLifeRequest[]>(INITIAL_REQUESTS);
   const [selectedIntent, setSelectedIntent] = useState<ItemIntent>('Reuse');
 
-  const userName =
-    currentUser?.name ?? (role === 'publisher' ? 'Alex (Publisher)' : 'Sam (Requester)');
+  const [authModalVisible, setAuthModalVisible] = useState(false);
+  const [authModalDefaultType, setAuthModalDefaultType] = useState<AccountType>('user');
+  const [authModalReason, setAuthModalReason] = useState<string | null>(null);
+  const onAuthSuccessRef = useRef<((user: AuthUser) => void) | undefined>(undefined);
 
-  const signIn = useCallback((input: SignInInput) => {
+  const userName = currentUser?.name ?? 'Guest';
+
+  const openAuthModal = useCallback((options?: AuthPromptOptions) => {
+    setAuthModalDefaultType(options?.defaultAccountType ?? 'user');
+    setAuthModalReason(options?.reason ?? null);
+    onAuthSuccessRef.current = options?.onSuccess;
+    setAuthModalVisible(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalVisible(false);
+    onAuthSuccessRef.current = undefined;
+  }, []);
+
+  const signIn = useCallback((input: SignInInput): AuthUser => {
     const cleanEmail = input.email.trim().toLowerCase();
     const fallbackName = cleanEmail.split('@')[0] || 'ReLife Member';
     const cleanName = (input.name ?? '').trim() || fallbackName;
-    const nextRole = input.role ?? 'publisher';
-
-    setCurrentUser({
+    const nextUser: AuthUser = {
       name: cleanName,
       email: cleanEmail,
-      role: nextRole,
-    });
-    setRoleState(nextRole);
+      accountType: input.accountType,
+    };
+
+    setCurrentUser(nextUser);
+    setAccountTypeState(input.accountType);
+    setAuthModalVisible(false);
+
+    const callback = onAuthSuccessRef.current;
+    onAuthSuccessRef.current = undefined;
+    if (callback) {
+      callback(nextUser);
+    }
+
+    return nextUser;
   }, []);
 
   const signOut = useCallback(() => {
     setCurrentUser(null);
   }, []);
 
-  const setRole = useCallback((nextRole: UserRole) => {
-    setRoleState(nextRole);
-    setCurrentUser((prev) => (prev ? { ...prev, role: nextRole } : prev));
-  }, []);
-
-  const toggleRole = useCallback(() => {
-    setRoleState((prev) => {
-      const next = prev === 'publisher' ? 'requester' : 'publisher';
-      setCurrentUser((user) => (user ? { ...user, role: next } : user));
-      return next;
-    });
+  const setAccountType = useCallback((nextType: AccountType) => {
+    setAccountTypeState(nextType);
+    setCurrentUser((prev) => (prev ? { ...prev, accountType: nextType } : prev));
   }, []);
 
   const addItem = useCallback(
@@ -161,14 +189,14 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
         location: input.location.trim(),
         description: input.description.trim(),
         photoUri: input.photoUri,
-        publisherName: userName,
+        publisherName: currentUser?.name ?? 'ReLife Member',
         status: 'available',
         createdAt: new Date().toISOString(),
       };
       setItems((prev) => [newItem, ...prev]);
       return newItem;
     },
-    [userName]
+    [currentUser]
   );
 
   const deleteItem = useCallback((id: string) => {
@@ -177,16 +205,23 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const createRequest = useCallback(
-    (itemId: string, message: string): boolean => {
+    (itemId: string, message: string, requesterOverride?: AuthUser): boolean => {
+      const actor = requesterOverride ?? currentUser;
+      if (!actor) {
+        return false;
+      }
+
       const item = items.find((i) => i.id === itemId);
       if (!item || item.status !== 'available') {
         return false;
       }
+
       const newRequest: ReLifeRequest = {
         id: `req-${Date.now()}`,
         itemId,
         itemTitle: item.title,
-        requesterName: userName,
+        requesterName: actor.name,
+        requesterType: actor.accountType,
         message: message.trim(),
         status: 'pending',
         createdAt: new Date().toISOString(),
@@ -194,7 +229,7 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
       setRequests((prev) => [newRequest, ...prev]);
       return true;
     },
-    [items, userName]
+    [items, currentUser]
   );
 
   const updateRequestStatus = useCallback(
@@ -218,12 +253,16 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       currentUser,
-      role,
+      accountType,
       userName,
+      authModalVisible,
+      authModalDefaultType,
+      authModalReason,
+      openAuthModal,
+      closeAuthModal,
       signIn,
       signOut,
-      toggleRole,
-      setRole,
+      setAccountType,
       items,
       requests,
       selectedIntent,
@@ -235,12 +274,16 @@ export function ReLifeProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       currentUser,
-      role,
+      accountType,
       userName,
+      authModalVisible,
+      authModalDefaultType,
+      authModalReason,
+      openAuthModal,
+      closeAuthModal,
       signIn,
       signOut,
-      toggleRole,
-      setRole,
+      setAccountType,
       items,
       requests,
       selectedIntent,
