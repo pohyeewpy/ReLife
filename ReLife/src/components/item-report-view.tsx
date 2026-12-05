@@ -50,9 +50,20 @@ export function ItemReportView({
 }: ItemReportViewProps) {
   const activeReport = report.reports[activeTab];
   const suitabilityStyle = getSuitabilityStyle(activeReport.suitability);
+  const isPathBlocked = report.isGeneralWaste || activeReport.suitability === 'Not Ideal';
 
   return (
     <View style={styles.reportStack}>
+      {report.isGeneralWaste ? (
+        <View style={styles.wasteBanner}>
+          <Ionicons name="trash-outline" size={20} color={Palette.danger} />
+          <View style={styles.wasteTextWrap}>
+            <Text style={styles.wasteTitle}>General Waste — Cannot Be Listed</Text>
+            <Text style={styles.wasteBody}>{report.disposalAdvice}</Text>
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.reportHeroCard}>
         <View style={styles.reportHeroRow}>
           {photoUri ? (
@@ -63,10 +74,20 @@ export function ItemReportView({
             />
           ) : null}
           <View style={styles.reportHeroInfo}>
-            <View style={styles.recommendedPill}>
-              <Ionicons name="sparkles" size={12} color={Palette.white} />
+            <View
+              style={[
+                styles.recommendedPill,
+                report.isGeneralWaste && styles.wastePill,
+              ]}>
+              <Ionicons
+                name={report.isGeneralWaste ? 'alert-circle' : 'sparkles'}
+                size={12}
+                color={Palette.white}
+              />
               <Text style={styles.recommendedPillText}>
-                Top pick: {report.recommendedIntent}
+                {report.isGeneralWaste
+                  ? 'General Waste'
+                  : `Top pick: ${report.recommendedIntent}`}
               </Text>
             </View>
             <Text style={styles.reportItemTitle}>{report.title}</Text>
@@ -186,24 +207,52 @@ export function ItemReportView({
         </View>
       </View>
 
-      <Pressable
-        onPress={onConfirmChoice}
-        style={({ pressed }) => [styles.confirmBtn, pressed && styles.pressed]}>
-        <Text style={styles.confirmBtnText}>
-          Choose &ldquo;{activeTab}&rdquo; &amp; Continue &rarr;
-        </Text>
-      </Pressable>
+      {isPathBlocked ? (
+        <View style={styles.blockedBox}>
+          <Ionicons name="ban-outline" size={18} color={Palette.danger} />
+          <View style={styles.blockedTextWrap}>
+            <Text style={styles.blockedTitle}>
+              {report.isGeneralWaste
+                ? 'Not eligible for Reuse, Repair, Donate, or Recycle'
+                : `Not suitable for ${activeTab}`}
+            </Text>
+            <Text style={styles.blockedSub}>
+              {report.isGeneralWaste
+                ? 'Please dispose of this item in a general waste bin and snap another reusable item.'
+                : `This item cannot proceed with ${activeTab}. Try another tab above or snap a different item.`}
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <>
+          <Pressable
+            onPress={onConfirmChoice}
+            style={({ pressed }) => [styles.confirmBtn, pressed && styles.pressed]}>
+            <Text style={styles.confirmBtnText}>
+              Choose &ldquo;{activeTab}&rdquo; &amp; Continue &rarr;
+            </Text>
+          </Pressable>
 
-      <Pressable
-        onPress={onSaveForLater}
-        style={({ pressed }) => [styles.saveLaterBtn, pressed && styles.pressed]}>
-        <Ionicons name="bookmark-outline" size={16} color={Palette.seaweed} />
-        <Text style={styles.saveLaterText}>
-          {autoSaveEnabled
-            ? 'Bookmark to Saved & History (Auto-saved)'
-            : 'Save Report for Later'}
-        </Text>
-      </Pressable>
+          <Pressable
+            onPress={onSaveForLater}
+            style={({ pressed }) => [styles.saveLaterBtn, pressed && styles.pressed]}>
+            <Ionicons name="bookmark-outline" size={16} color={Palette.seaweed} />
+            <Text style={styles.saveLaterText}>
+              {autoSaveEnabled
+                ? 'Bookmark to Saved & History (Auto-saved)'
+                : 'Save Report for Later'}
+            </Text>
+          </Pressable>
+        </>
+      )}
+
+      {report.isGeneralWaste ? (
+        <Pressable
+          onPress={onSnapAnother}
+          style={({ pressed }) => [styles.confirmBtn, pressed && styles.pressed]}>
+          <Text style={styles.confirmBtnText}>Snap Another Item</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -211,6 +260,57 @@ export function ItemReportView({
 const styles = StyleSheet.create({
   reportStack: {
     gap: 14,
+  },
+  wasteBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: Palette.dangerBg,
+    borderWidth: 1,
+    borderColor: '#F4B8B8',
+    borderRadius: 14,
+    padding: 14,
+  },
+  wasteTextWrap: {
+    flex: 1,
+    gap: 3,
+  },
+  wasteTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Palette.danger,
+  },
+  wasteBody: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#7A1C1C',
+  },
+  wastePill: {
+    backgroundColor: Palette.danger,
+  },
+  blockedBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: Palette.dangerBg,
+    borderWidth: 1,
+    borderColor: '#F4B8B8',
+    borderRadius: 14,
+    padding: 14,
+  },
+  blockedTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  blockedTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Palette.danger,
+  },
+  blockedSub: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#7A1C1C',
   },
   reportHeroCard: {
     backgroundColor: Palette.white,

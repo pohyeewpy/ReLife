@@ -1,7 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RelifeHeader } from '@/components/relife-header';
@@ -21,12 +29,46 @@ const CATEGORIES: ('All' | ItemCategory)[] = [
 
 export default function NeedsScreen() {
   const router = useRouter();
-  const { currentUser, items, requests, createRequest, openAuthModal } = useReLifeStore();
+  const {
+    currentUser,
+    items,
+    requests,
+    orgNeeds,
+    addOrgNeed,
+    createRequest,
+    deleteRequest,
+    updateRequestStatus,
+    openAuthModal,
+  } = useReLifeStore();
   const [tab, setTab] = useState<'browse' | 'requests'>('browse');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'All' | ItemCategory>('All');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
+  const [newNeedCategory, setNewNeedCategory] = useState<ItemCategory>('Furniture');
+  const [newNeedTitle, setNewNeedTitle] = useState('');
+  const [priorityPopup, setPriorityPopup] = useState<{
+    itemTitle: string;
+    deadline?: string;
+  } | null>(null);
+
+  const myRequests = currentUser
+    ? requests.filter((req) => {
+        if (req.requesterEmail === currentUser.email) return true;
+        // Allow signed-in organisations to also review pending auto-matched organisation offers
+        if (currentUser.accountType === 'organisation' && req.isAutoMatch) {
+          return true;
+        }
+        return false;
+      })
+    : [];
+
+  const handleAddOrgNeed = () => {
+    if (!newNeedTitle.trim()) return;
+    addOrgNeed({ category: newNeedCategory, needTitle: newNeedTitle });
+    setBanner(`Posted organisation need for ${newNeedCategory}. Future donations will auto-match!`);
+    setNewNeedTitle('');
+  };
 
   const availableItems = items.filter((item) => {
     if (item.status !== 'available' || item.intent !== 'Donate') return false;
@@ -42,8 +84,18 @@ export default function NeedsScreen() {
     return true;
   });
 
-  const handleRequest = (itemId: string, title: string) => {
+  const handleRequest = (itemId: string, title: string, deadline?: string) => {
     const note = notes[itemId] ?? '';
+
+    const finalizeRequest = (accountType: 'user' | 'organisation') => {
+      setNotes((prev) => ({ ...prev, [itemId]: '' }));
+      setTab('requests');
+      if (accountType === 'organisation') {
+        setBanner(`Priority organisation request sent for "${title}".`);
+      } else {
+        setPriorityPopup({ itemTitle: title, deadline });
+      }
+    };
 
     if (!currentUser) {
       openAuthModal({
@@ -52,13 +104,7 @@ export default function NeedsScreen() {
         onSuccess: (user) => {
           const ok = createRequest(itemId, note, user);
           if (ok) {
-            setNotes((prev) => ({ ...prev, [itemId]: '' }));
-            setBanner(
-              user.accountType === 'organisation'
-                ? `Priority organisation request sent for "${title}".`
-                : `Request queued for "${title}". Organisations have priority before the deadline.`
-            );
-            setTab('requests');
+            finalizeRequest(user.accountType);
           }
         },
       });
@@ -67,13 +113,7 @@ export default function NeedsScreen() {
 
     const ok = createRequest(itemId, note);
     if (ok) {
-      setNotes((prev) => ({ ...prev, [itemId]: '' }));
-      setBanner(
-        currentUser.accountType === 'organisation'
-          ? `Priority organisation request sent for "${title}".`
-          : `Request queued for "${title}". Organisations have priority before the deadline.`
-      );
-      setTab('requests');
+      finalizeRequest(currentUser.accountType);
     }
   };
 
@@ -113,7 +153,7 @@ export default function NeedsScreen() {
                   styles.segmentText,
                   tab === 'requests' && styles.segmentTextActive,
                 ]}>
-                My Requests ({requests.length})
+                My Requests ({myRequests.length})
               </Text>
             </Pressable>
           </View>
@@ -246,7 +286,9 @@ export default function NeedsScreen() {
                               style={styles.noteInput}
                             />
                             <Pressable
-                              onPress={() => handleRequest(item.id, item.title)}
+                              onPress={() =>
+                                handleRequest(item.id, item.title, item.clearByDeadline)
+                              }
                               style={({ pressed }) => [
                                 styles.requestBtn,
                                 pressed && styles.pressed,
@@ -283,54 +325,216 @@ export default function NeedsScreen() {
                     <Text style={styles.primaryPillBtnText}>Sign up / Log in</Text>
                   </Pressable>
                 </View>
-              ) : requests.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <Text style={styles.emptyText}>You have not requested any items yet.</Text>
-                  <Pressable onPress={() => setTab('browse')} style={styles.primaryPillBtn}>
-                    <Text style={styles.primaryPillBtnText}>Browse Available Items</Text>
-                  </Pressable>
-                </View>
               ) : (
-                <View style={styles.cardList}>
-                  {requests.map((req) => (
-                    <View key={req.id} style={styles.card}>
-                      <View style={styles.cardTop}>
-                        <Text style={styles.cardTitle}>{req.itemTitle}</Text>
-                        <View
-                          style={[
-                            styles.statusBadge,
-                            req.status === 'approved'
-                              ? styles.badgeApproved
-                              : req.status === 'declined'
-                                ? styles.badgeDeclined
-                                : styles.badgePending,
-                          ]}>
-                          <Text
-                            style={[
-                              styles.statusText,
-                              req.status === 'declined' && { color: Palette.danger },
-                            ]}>
-                            {req.status}
-                          </Text>
-                        </View>
-                      </View>
-                      {req.message ? (
-                        <Text style={styles.quote}>&ldquo;{req.message}&rdquo;</Text>
-                      ) : null}
-                      <Text style={styles.metaText}>
-                        Requested by {req.requesterName} &middot;{' '}
-                        {req.requesterType === 'organisation'
-                          ? 'Organisation Priority'
-                          : 'Individual Queue (after deadline)'}
+                <View style={styles.sectionBody}>
+                  {currentUser.accountType === 'organisation' ? (
+                    <View style={styles.orgNeedCard}>
+                      <Text style={styles.orgNeedTitle}>
+                        Post an Organisation Need (Auto-Match)
                       </Text>
+                      <Text style={styles.metaText}>
+                        When a donor publishes a matching category, it will auto-match here as
+                        pending for your confirmation. ({orgNeeds.length} active org needs)
+                      </Text>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.chipRow}>
+                        {CATEGORIES.filter((c): c is ItemCategory => c !== 'All').map((cat) => {
+                          const active = newNeedCategory === cat;
+                          return (
+                            <Pressable
+                              key={cat}
+                              onPress={() => setNewNeedCategory(cat)}
+                              style={[styles.chip, active && styles.chipActive]}>
+                              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                                {cat}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </ScrollView>
+                      <View style={styles.requestForm}>
+                        <TextInput
+                          value={newNeedTitle}
+                          onChangeText={setNewNeedTitle}
+                          placeholder="What does your organisation need?"
+                          placeholderTextColor={Palette.muted}
+                          style={styles.noteInput}
+                        />
+                        <Pressable
+                          onPress={handleAddOrgNeed}
+                          style={({ pressed }) => [
+                            styles.requestBtn,
+                            pressed && styles.pressed,
+                          ]}>
+                          <Text style={styles.requestBtnText}>Post Need</Text>
+                        </Pressable>
+                      </View>
                     </View>
-                  ))}
+                  ) : null}
+
+                  {myRequests.length === 0 ? (
+                    <View style={styles.emptyBox}>
+                      <Text style={styles.emptyText}>
+                        You have not requested any items yet.
+                      </Text>
+                      <Pressable
+                        onPress={() => setTab('browse')}
+                        style={styles.primaryPillBtn}>
+                        <Text style={styles.primaryPillBtnText}>Browse Available Items</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={styles.cardList}>
+                      {myRequests.map((req) => (
+                        <View key={req.id} style={styles.card}>
+                          <View style={styles.cardTop}>
+                            <Text style={styles.cardTitle}>{req.itemTitle}</Text>
+                            <View
+                              style={[
+                                styles.statusBadge,
+                                req.status === 'approved'
+                                  ? styles.badgeApproved
+                                  : req.status === 'declined'
+                                    ? styles.badgeDeclined
+                                    : styles.badgePending,
+                              ]}>
+                              <Text
+                                style={[
+                                  styles.statusText,
+                                  req.status === 'declined' && { color: Palette.danger },
+                                ]}>
+                                {req.status}
+                              </Text>
+                            </View>
+                          </View>
+
+                          {req.isAutoMatch ? (
+                            <View style={styles.autoMatchBadge}>
+                              <Ionicons name="sparkles" size={12} color={Palette.white} />
+                              <Text style={styles.autoMatchBadgeText}>
+                                Auto-Matched Donation
+                              </Text>
+                            </View>
+                          ) : null}
+
+                          {req.message ? (
+                            <Text style={styles.quote}>&ldquo;{req.message}&rdquo;</Text>
+                          ) : null}
+
+                          {req.isAutoMatch &&
+                          req.status === 'pending' &&
+                          currentUser.accountType === 'organisation' ? (
+                            <View style={styles.orgDecisionRow}>
+                              <Pressable
+                                onPress={() => {
+                                  updateRequestStatus(req.id, 'approved');
+                                  setBanner(
+                                    `Accepted auto-matched donation "${req.itemTitle}"!`
+                                  );
+                                }}
+                                style={({ pressed }) => [
+                                  styles.acceptMatchBtn,
+                                  pressed && styles.pressed,
+                                ]}>
+                                <Ionicons
+                                  name="checkmark-circle-outline"
+                                  size={16}
+                                  color={Palette.white}
+                                />
+                                <Text style={styles.acceptMatchText}>
+                                  Continue &amp; Claim
+                                </Text>
+                              </Pressable>
+                              <Pressable
+                                onPress={() => {
+                                  updateRequestStatus(req.id, 'declined');
+                                  setBanner(
+                                    `Declined auto-matched donation "${req.itemTitle}".`
+                                  );
+                                }}
+                                style={({ pressed }) => [
+                                  styles.declineMatchBtn,
+                                  pressed && styles.pressed,
+                                ]}>
+                                <Text style={styles.declineMatchText}>Decline</Text>
+                              </Pressable>
+                            </View>
+                          ) : (
+                            <View style={styles.requestFooterRow}>
+                              <Text style={[styles.metaText, { flex: 1 }]}>
+                                {req.requesterType === 'organisation'
+                                  ? 'Organisation Priority'
+                                  : 'Individual Queue (after deadline)'}
+                              </Text>
+                              <Pressable
+                                onPress={() => {
+                                  deleteRequest(req.id);
+                                  setBanner(`Deleted request for "${req.itemTitle}".`);
+                                }}
+                                style={({ pressed }) => [
+                                  styles.deleteReqBtn,
+                                  pressed && styles.pressed,
+                                ]}>
+                                <Ionicons
+                                  name="trash-outline"
+                                  size={14}
+                                  color={Palette.danger}
+                                />
+                                <Text style={styles.deleteReqBtnText}>Delete Request</Text>
+                              </Pressable>
+                            </View>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
               )}
             </View>
           )}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={Boolean(priorityPopup)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPriorityPopup(null)}>
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPriorityPopup(null)}
+          />
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconWrap}>
+              <Ionicons name="heart-outline" size={28} color={Palette.seaweed} />
+            </View>
+            <Text style={styles.modalTitle}>Request Submitted</Text>
+            <Text style={styles.modalBody}>
+              Thank you for requesting{' '}
+              <Text style={styles.modalBold}>
+                &ldquo;{priorityPopup?.itemTitle}&rdquo;
+              </Text>
+              . Please note that priority is given to registered organisations such as
+              orphanages, children&apos;s homes, and shelters.
+            </Text>
+            <Text style={styles.modalBody}>
+              If no organisation selects this item by{' '}
+              <Text style={styles.modalBold}>
+                {priorityPopup?.deadline || 'the donation deadline'}
+              </Text>
+              , your request may be approved for you.
+            </Text>
+            <Pressable
+              onPress={() => setPriorityPopup(null)}
+              style={({ pressed }) => [styles.modalBtn, pressed && styles.pressed]}>
+              <Text style={styles.modalBtnText}>Got it</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -643,6 +847,147 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Palette.ink,
     textTransform: 'capitalize',
+  },
+  requestFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 6,
+  },
+  deleteReqBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Palette.dangerBg,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  deleteReqBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Palette.danger,
+  },
+  orgNeedCard: {
+    backgroundColor: Palette.white,
+    borderWidth: 1,
+    borderColor: Palette.mintLeaf,
+    borderRadius: 14,
+    padding: 14,
+    gap: 8,
+  },
+  orgNeedTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  autoMatchBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Palette.seaweed,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  autoMatchBadgeText: {
+    color: Palette.white,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  orgDecisionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
+  acceptMatchBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Palette.seaweed,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  acceptMatchText: {
+    color: Palette.white,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  declineMatchBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  declineMatchText: {
+    color: Palette.ink,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(11, 46, 39, 0.5)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    backgroundColor: Palette.white,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    padding: 22,
+    gap: 12,
+    alignItems: 'center',
+  },
+  modalIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(89, 201, 165, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    fontFamily: Fonts.serif,
+    fontSize: 22,
+    fontWeight: '700',
+    color: Palette.ink,
+    textAlign: 'center',
+  },
+  modalBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: Palette.muted,
+    textAlign: 'center',
+  },
+  modalBold: {
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  modalBtn: {
+    backgroundColor: Palette.seaweed,
+    paddingVertical: 13,
+    paddingHorizontal: 28,
+    borderRadius: 999,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  modalBtnText: {
+    color: Palette.white,
+    fontSize: 15,
+    fontWeight: '600',
   },
   pressed: {
     opacity: 0.78,

@@ -35,7 +35,7 @@ function AuthModalForm({
   reason: string | null;
   onClose: () => void;
 }) {
-  const { signIn } = useReLifeStore();
+  const { registerAccount, loginAccount } = useReLifeStore();
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [accountType, setAccountType] = useState<AccountType>(initialAccountType);
   const [name, setName] = useState('');
@@ -48,32 +48,48 @@ function AuthModalForm({
   const passwordValid = passwordChecks.every((rule) => rule.met);
 
   const handleSubmit = () => {
-    if (mode === 'signup' && !name.trim()) {
-      setError(
-        accountType === 'organisation'
-          ? 'Please enter your organisation name.'
-          : 'Please enter your name.'
-      );
-      return;
-    }
     if (!email.trim() || !email.includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (!passwordValid) {
-      const missing = passwordChecks
-        .filter((rule) => !rule.met)
-        .map((rule) => rule.label.toLowerCase());
-      setError(`Password needs: ${missing.join(', ')}.`);
+
+    if (mode === 'signup') {
+      if (!name.trim()) {
+        setError(
+          accountType === 'organisation'
+            ? 'Please enter your organisation name.'
+            : 'Please enter your name.'
+        );
+        return;
+      }
+      if (!passwordValid) {
+        const missing = passwordChecks
+          .filter((rule) => !rule.met)
+          .map((rule) => rule.label.toLowerCase());
+        setError(`Password needs: ${missing.join(', ')}.`);
+        return;
+      }
+
+      const res = registerAccount({ name, email, password, accountType });
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setError(null);
       return;
     }
 
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
+    const res = loginAccount({ email, password });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
     setError(null);
-    signIn({
-      name: mode === 'signup' ? name : undefined,
-      email,
-      accountType,
-    });
   };
 
   return (
@@ -130,60 +146,62 @@ function AuthModalForm({
         </Pressable>
       </View>
 
-      <View style={styles.field}>
-        <Text style={styles.label}>Account type</Text>
-        <View style={styles.typeGrid}>
-          <Pressable
-            onPress={() => setAccountType('user')}
-            style={[
-              styles.typeCard,
-              accountType === 'user' && styles.typeCardActive,
-            ]}>
-            <View style={styles.typeCardHeader}>
-              <Ionicons
-                name="person-outline"
-                size={18}
-                color={accountType === 'user' ? Palette.seaweed : Palette.muted}
-              />
-              <Text
-                style={[
-                  styles.typeTitle,
-                  accountType === 'user' && styles.typeTitleActive,
-                ]}>
-                Individual
+      {mode === 'signup' ? (
+        <View style={styles.field}>
+          <Text style={styles.label}>Account type</Text>
+          <View style={styles.typeGrid}>
+            <Pressable
+              onPress={() => setAccountType('user')}
+              style={[
+                styles.typeCard,
+                accountType === 'user' && styles.typeCardActive,
+              ]}>
+              <View style={styles.typeCardHeader}>
+                <Ionicons
+                  name="person-outline"
+                  size={18}
+                  color={accountType === 'user' ? Palette.seaweed : Palette.muted}
+                />
+                <Text
+                  style={[
+                    styles.typeTitle,
+                    accountType === 'user' && styles.typeTitleActive,
+                  ]}>
+                  Individual
+                </Text>
+              </View>
+              <Text style={styles.typeDesc}>
+                Share items to reuse, repair, or donate to organisations
               </Text>
-            </View>
-            <Text style={styles.typeDesc}>
-              Share items to reuse, repair, or donate to organisations
-            </Text>
-          </Pressable>
+            </Pressable>
 
-          <Pressable
-            onPress={() => setAccountType('organisation')}
-            style={[
-              styles.typeCard,
-              accountType === 'organisation' && styles.typeCardActive,
-            ]}>
-            <View style={styles.typeCardHeader}>
-              <Ionicons
-                name="business-outline"
-                size={18}
-                color={accountType === 'organisation' ? Palette.seaweed : Palette.muted}
-              />
-              <Text
-                style={[
-                  styles.typeTitle,
-                  accountType === 'organisation' && styles.typeTitleActive,
-                ]}>
-                Organisation
+            <Pressable
+              onPress={() => setAccountType('organisation')}
+              style={[
+                styles.typeCard,
+                accountType === 'organisation' && styles.typeCardActive,
+              ]}>
+              <View style={styles.typeCardHeader}>
+                <Ionicons
+                  name="business-outline"
+                  size={18}
+                  color={accountType === 'organisation' ? Palette.seaweed : Palette.muted}
+                />
+                <Text
+                  style={[
+                    styles.typeTitle,
+                    accountType === 'organisation' && styles.typeTitleActive,
+                  ]}>
+                  Organisation
+                </Text>
+              </View>
+              <Text style={styles.typeDesc}>
+                Orphanage, shelter, or group requesting needed items
               </Text>
-            </View>
-            <Text style={styles.typeDesc}>
-              Orphanage, shelter, or group requesting needed items
-            </Text>
-          </Pressable>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      ) : null}
 
       {error ? (
         <View style={styles.errorBox}>
@@ -257,20 +275,22 @@ function AuthModalForm({
           </Pressable>
         </View>
 
-        <View style={styles.rulesList}>
-          {passwordChecks.map((rule) => (
-            <View key={rule.label} style={styles.ruleItem}>
-              <Ionicons
-                name={rule.met ? 'checkmark-circle' : 'ellipse-outline'}
-                size={14}
-                color={rule.met ? Palette.seaweed : Palette.muted}
-              />
-              <Text style={[styles.ruleText, rule.met && styles.ruleTextMet]}>
-                {rule.label}
-              </Text>
-            </View>
-          ))}
-        </View>
+        {mode === 'signup' ? (
+          <View style={styles.rulesList}>
+            {passwordChecks.map((rule) => (
+              <View key={rule.label} style={styles.ruleItem}>
+                <Ionicons
+                  name={rule.met ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={14}
+                  color={rule.met ? Palette.seaweed : Palette.muted}
+                />
+                <Text style={[styles.ruleText, rule.met && styles.ruleTextMet]}>
+                  {rule.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       <Pressable

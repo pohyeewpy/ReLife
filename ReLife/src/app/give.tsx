@@ -130,6 +130,7 @@ export default function GiveScreen() {
   // Auto-save progress when user is on Report or Publish step so they never lose work
   useEffect(() => {
     if (!autoSaveEnabled || !currentUser || step === 'snap' || editingItemId) return;
+    if (analysisReport?.isGeneralWaste) return;
     if (!title.trim() && !analysisReport && !photoUri) return;
 
     const timer = setTimeout(() => {
@@ -194,7 +195,7 @@ export default function GiveScreen() {
       setDescription(result.description);
       setStep('report');
 
-      if (autoSaveEnabled) {
+      if (autoSaveEnabled && !result.isGeneralWaste) {
         upsertSavedHistory({
           id: draftId,
           title: result.title,
@@ -293,6 +294,19 @@ export default function GiveScreen() {
   };
 
   const handleChoosePathAndContinue = () => {
+    if (
+      analysisReport &&
+      (analysisReport.isGeneralWaste ||
+        analysisReport.reports[activeReportTab].suitability === 'Not Ideal')
+    ) {
+      setError(
+        analysisReport.isGeneralWaste
+          ? 'This item is general waste and cannot be listed or processed here.'
+          : `This item is not suitable for ${activeReportTab}. Please choose a suitable option.`
+      );
+      return;
+    }
+    setError(null);
     setSelectedIntent(activeReportTab);
     setStep('form');
   };
@@ -381,6 +395,18 @@ export default function GiveScreen() {
       return;
     }
 
+    if (
+      !editingItemId &&
+      analysisReport &&
+      (analysisReport.isGeneralWaste ||
+        analysisReport.reports.Donate.suitability === 'Not Ideal')
+    ) {
+      setError(
+        'This item was flagged as not suitable for donation and cannot be published.'
+      );
+      return;
+    }
+
     if (editingItemId) {
       updateItem(editingItemId, {
         title,
@@ -399,7 +425,7 @@ export default function GiveScreen() {
       return;
     }
 
-    const created = addItem({
+    const { item: created, matchedOrgName } = addItem({
       title,
       category,
       condition,
@@ -415,7 +441,11 @@ export default function GiveScreen() {
     }
 
     handleResetFlow();
-    setBanner(`Published "${created.title}" for donation.`);
+    setBanner(
+      matchedOrgName
+        ? `Published "${created.title}" — Auto-matched with ${matchedOrgName} (Pending their confirmation).`
+        : `Published "${created.title}" for donation.`
+    );
     setTab('history');
   };
 
@@ -521,7 +551,7 @@ export default function GiveScreen() {
                   const canJump =
                     s.key === 'snap' ||
                     (s.key === 'report' && Boolean(analysisReport)) ||
-                    s.key === 'form';
+                    (s.key === 'form' && !analysisReport?.isGeneralWaste);
 
                   return (
                     <Pressable
@@ -1375,9 +1405,11 @@ export default function GiveScreen() {
                               styles.priorityBadgeText,
                               req.requesterType === 'organisation' && { color: Palette.white },
                             ]}>
-                            {req.requesterType === 'organisation'
-                              ? 'Priority · Organisation'
-                              : 'After Deadline · Individual'}
+                            {req.isAutoMatch
+                              ? 'Auto-Matched · Organisation'
+                              : req.requesterType === 'organisation'
+                                ? 'Priority · Organisation'
+                                : 'After Deadline · Individual'}
                           </Text>
                         </View>
                       </View>
@@ -1387,7 +1419,11 @@ export default function GiveScreen() {
                       {req.message ? (
                         <Text style={styles.quote}>&ldquo;{req.message}&rdquo;</Text>
                       ) : null}
-                      {req.status === 'pending' ? (
+                      {req.status === 'pending' && req.isAutoMatch ? (
+                        <Text style={styles.autoMatchWaitText}>
+                          Waiting for {req.requesterName} to confirm whether to continue.
+                        </Text>
+                      ) : req.status === 'pending' ? (
                         <View style={styles.actionRow}>
                           <Pressable
                             onPress={() => updateRequestStatus(req.id, 'approved')}
@@ -2149,6 +2185,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontStyle: 'italic',
     color: Palette.ink,
+  },
+  autoMatchWaitText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.seaweed,
+    marginTop: 4,
   },
   cardBottom: {
     flexDirection: 'row',
