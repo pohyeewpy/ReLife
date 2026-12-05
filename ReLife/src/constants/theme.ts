@@ -1,26 +1,49 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
- */
-
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
+/**
+ * ReLife custom 4-color palette:
+ * - Seaweed:         #19B596
+ * - Light Sea Green: #00BCAF
+ * - White:           #FFFFFF
+ * - Mint Leaf:       #59C9A5
+ */
+export const Palette = {
+  seaweed: '#19B596',
+  lightSeaGreen: '#00BCAF',
+  white: '#FFFFFF',
+  mintLeaf: '#59C9A5',
+  ink: '#0B2E27',
+  muted: '#4B6E66',
+  border: '#BFE8DA',
+  surfaceTint: '#F4FBF8',
+  danger: '#C63636',
+  dangerBg: '#FDE8E8',
+} as const;
+
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: Palette.ink,
+    background: Palette.white,
+    backgroundElement: Palette.surfaceTint,
+    backgroundSelected: '#DFF6EE',
+    textSecondary: Palette.muted,
+    primary: Palette.seaweed,
+    accent: Palette.lightSeaGreen,
+    mint: Palette.mintLeaf,
+    border: Palette.border,
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: Palette.ink,
+    background: Palette.white,
+    backgroundElement: Palette.surfaceTint,
+    backgroundSelected: '#DFF6EE',
+    textSecondary: Palette.muted,
+    primary: Palette.seaweed,
+    accent: Palette.lightSeaGreen,
+    mint: Palette.mintLeaf,
+    border: Palette.border,
   },
 } as const;
 
@@ -28,19 +51,15 @@ export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
+    serif: 'Georgia',
     rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: 'ui-monospace',
   },
   default: {
-    sans: 'normal',
+    sans: 'sans-serif',
     serif: 'serif',
-    rounded: 'normal',
+    rounded: 'sans-serif',
     mono: 'monospace',
   },
   web: {

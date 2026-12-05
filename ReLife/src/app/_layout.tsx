@@ -1,18 +1,29 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { DefaultTheme, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { Palette } from '@/constants/theme';
+import { ReLifeProvider } from '@/context/relife-store';
 
-SplashScreen.preventAutoHideAsync();
+const ReLifeNavTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: Palette.seaweed,
+    background: Palette.white,
+    card: Palette.white,
+    text: Palette.ink,
+    border: Palette.border,
+  },
+};
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={ReLifeNavTheme}>
+      <ReLifeProvider>
+        <StatusBar style="dark" />
+        <AppTabs />
+      </ReLifeProvider>
     </ThemeProvider>
   );
 }
