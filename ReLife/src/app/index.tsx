@@ -85,20 +85,48 @@ export default function HomeScreen() {
                     <Ionicons name="log-in-outline" size={18} color={Palette.white} />
                     <Text style={styles.pillBtnPrimaryText}>Sign in / Create account</Text>
                   </Pressable>
+                </View>
+              </>
+            ) : currentUser.accountType === 'user' ? (
+              <>
+                <View style={styles.eyebrowPill}>
+                  <Ionicons name="videocam-outline" size={14} color={Palette.seaweed} />
+                  <Text style={styles.eyebrowText}>
+                    Welcome back, {currentUser.name.split(' ')[0]}
+                  </Text>
+                </View>
+
+                <Text style={styles.heroTitle}>
+                  Give your items a{' '}
+                  <Text style={styles.heroTitleAccent}>second life.</Text>
+                </Text>
+
+                <Text style={styles.heroSubtitle}>
+                  Start a live AI video call to find out if your item can be reused, repaired,
+                  donated, or recycled &mdash; or publish it directly to community organisations.
+                </Text>
+
+                <View style={styles.ctaGroup}>
+                  <Pressable
+                    onPress={() => router.navigate('/ai-call')}
+                    style={({ pressed }) => [
+                      styles.pillBtn,
+                      styles.pillBtnPrimary,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Ionicons name="videocam-outline" size={18} color={Palette.white} />
+                    <Text style={styles.pillBtnPrimaryText}>Live AI Video Call</Text>
+                  </Pressable>
 
                   <Pressable
-                    onPress={() => router.navigate('/needs')}
+                    onPress={() => router.navigate('/give')}
                     style={({ pressed }) => [
                       styles.pillBtn,
                       styles.pillBtnSecondary,
                       pressed && styles.pressed,
                     ]}>
-                    <MaterialCommunityIcons
-                      name="hand-heart-outline"
-                      size={18}
-                      color={Palette.ink}
-                    />
-                    <Text style={styles.pillBtnSecondaryText}>Explore community needs</Text>
+                    <Ionicons name="camera-outline" size={18} color={Palette.ink} />
+                    <Text style={styles.pillBtnSecondaryText}>Snap &amp; Give an item</Text>
                   </Pressable>
                 </View>
               </>
@@ -188,11 +216,13 @@ export default function HomeScreen() {
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Organisations need</Text>
-              <Pressable
-                onPress={() => router.navigate('/request-item')}
-                style={({ pressed }) => pressed && styles.pressed}>
-                <Text style={styles.sectionLink}>+ New request</Text>
-              </Pressable>
+              {currentUser ? (
+                <Pressable
+                  onPress={() => router.navigate('/request-item')}
+                  style={({ pressed }) => pressed && styles.pressed}>
+                  <Text style={styles.sectionLink}>+ New request</Text>
+                </Pressable>
+              ) : null}
             </View>
 
             {categoryRequests.length === 0 ? (

@@ -35,11 +35,13 @@ export function RelifeHeader() {
       </Pressable>
 
       <View style={styles.rightActions}>
-        <Pressable
-          onPress={() => router.navigate('/needs')}
-          style={({ pressed }) => [styles.navLink, pressed && styles.pressed]}>
-          <Text style={styles.navLinkText}>Needs</Text>
-        </Pressable>
+        {currentUser ? (
+          <Pressable
+            onPress={() => router.navigate('/needs')}
+            style={({ pressed }) => [styles.navLink, pressed && styles.pressed]}>
+            <Text style={styles.navLinkText}>Needs</Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
           onPress={handleAuthPress}
