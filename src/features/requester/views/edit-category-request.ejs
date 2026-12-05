@@ -1,0 +1,130 @@
+<%- include('partials/head') %>
+
+<div class="mobile-shell">
+  <header class="mobile-header">
+    <div>
+      <p class="mobile-eyebrow"><%= requestItem.requesterName %></p>
+      <h1 class="mobile-title">Edit Category Request</h1>
+    </div>
+    <a href="/requester/category-requests" class="btn btn-outline btn-sm">Back</a>
+  </header>
+
+  <% if (error) { %>
+    <div class="alert-error"><%= error %></div>
+  <% } %>
+
+  <form action="/requester/category-requests/<%= requestItem.id %>/edit" method="POST" class="mobile-form">
+    <section class="form-section">
+      <h2 class="step-heading">1. Generic Categories *</h2>
+      <div class="category-grid">
+        <% const selectedCats = requestItem.categories || []; %>
+        <% catalog.forEach((cat) => { %>
+          <label class="category-tile">
+            <input
+              type="checkbox"
+              name="categories"
+              value="<%= cat.name %>"
+              data-category-id="<%= cat.id %>"
+              class="category-checkbox"
+              <%= selectedCats.includes(cat.name) ? 'checked' : '' %>
+            />
+            <span class="tile-content">
+              <span class="tile-icon"><%= cat.icon %></span>
+              <span class="tile-name"><%= cat.name %></span>
+            </span>
+          </label>
+        <% }) %>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2 class="step-heading">2. Specific Items</h2>
+      <%
+        const existingSpecific = requestItem.specificItems || [];
+        const allSuggestions = catalog.flatMap((c) => c.suggestions);
+        const customOnly = existingSpecific.filter((s) => !allSuggestions.includes(s));
+      %>
+      <div id="suggestionsContainer" class="suggestions-container">
+        <p class="empty-hint hidden" id="noCategoryHint">
+          Select a category above to see quick-pick items.
+        </p>
+        <% catalog.forEach((cat) => { %>
+          <div class="suggestion-group hidden" data-for-category="<%= cat.id %>">
+            <span class="suggestion-group-title"><%= cat.icon %> <%= cat.name %></span>
+            <div class="selectable-chips">
+              <% cat.suggestions.forEach((itemLabel) => { %>
+                <label class="chip-toggle">
+                  <input
+                    type="checkbox"
+                    name="specificItems"
+                    value="<%= itemLabel %>"
+                    <%= existingSpecific.includes(itemLabel) ? 'checked' : '' %>
+                  />
+                  <span><%= itemLabel %></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+
+      <div class="form-group" style="margin-top: 0.9rem;">
+        <label for="customItems">Other specific items (comma-separated)</label>
+        <input
+          type="text"
+          id="customItems"
+          name="customItems"
+          value="<%= customOnly.join(', ') %>"
+          placeholder="e.g., Recliner chair, Baby stroller"
+        />
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2 class="step-heading">3. Request Details</h2>
+      <div class="form-group">
+        <label for="title">Request Title</label>
+        <input type="text" id="title" name="title" value="<%= requestItem.title %>" required />
+      </div>
+
+      <div class="form-group">
+        <label>Urgency</label>
+        <div class="segmented-control">
+          <% ['Low', 'Medium', 'High'].forEach((level) => { %>
+            <label>
+              <input
+                type="radio"
+                name="urgency"
+                value="<%= level %>"
+                <%= (requestItem.urgency || 'Medium') === level ? 'checked' : '' %>
+              />
+              <span><%= level %></span>
+            </label>
+          <% }) %>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="condition">Preferred Condition</label>
+        <input type="text" id="condition" name="condition" value="<%= requestItem.condition || '' %>" />
+      </div>
+
+      <div class="form-group">
+        <label for="location">Drop-off / Delivery Address</label>
+        <input type="text" id="location" name="location" value="<%= requestItem.location || '' %>" />
+      </div>
+
+      <div class="form-group">
+        <label for="notes">Additional Notes</label>
+        <textarea id="notes" name="notes" rows="3"><%= requestItem.notes || '' %></textarea>
+      </div>
+    </section>
+
+    <button type="submit" class="btn btn-primary btn-block btn-lg">Save Changes</button>
+  </form>
+
+  <%- include('_bottom-nav') %>
+</div>
+
+<script src="/js/requester.js"></script>
+<%- include('partials/footer') %>

@@ -5,7 +5,10 @@
     <h1>My Requests</h1>
     <p class="subtitle">Track the approval status of items you have requested.</p>
   </div>
-  <a href="/requester" class="btn btn-primary">← Browse More Items</a>
+  <div class="card-actions" style="margin-top: 0;">
+    <a href="/requester/category-requests" class="btn btn-outline">Request by Category</a>
+    <a href="/requester" class="btn btn-primary">← Browse More Items</a>
+  </div>
 </div>
 
 <% if (requests.length === 0) { %>

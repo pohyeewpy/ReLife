@@ -1,0 +1,132 @@
+<%- include('partials/head') %>
+
+<div class="mobile-shell">
+  <header class="mobile-header">
+    <div>
+      <p class="mobile-eyebrow">Requester Mode</p>
+      <h1 class="mobile-title">Category Requests</h1>
+    </div>
+    <a href="/requester/category-requests/new" class="btn btn-primary btn-sm">+ Request</a>
+  </header>
+
+  <!-- Requester Filter Chips -->
+  <div class="org-scroll" role="tablist" aria-label="Filter by requester">
+    <a
+      href="/requester/category-requests?requesterId=all"
+      class="org-chip <%= selectedRequesterId === 'all' ? 'active' : '' %>"
+    >
+      All Requesters
+    </a>
+    <% requesters.forEach((org) => { %>
+      <a
+        href="/requester/category-requests?requesterId=<%= org.id %>"
+        class="org-chip <%= selectedRequesterId === org.id ? 'active' : '' %>"
+      >
+        <%= org.name %>
+      </a>
+    <% }) %>
+  </div>
+
+  <!-- Summary Strip -->
+  <section class="stats-strip">
+    <div class="stat-box">
+      <span class="stat-value"><%= openCount %></span>
+      <span class="stat-label">Open</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-value"><%= pausedCount %></span>
+      <span class="stat-label">Paused</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-value"><%= fulfilledCount %></span>
+      <span class="stat-label">Fulfilled</span>
+    </div>
+  </section>
+
+  <!-- Requests List -->
+  <section class="request-card-list">
+    <% if (categoryRequests.length === 0) { %>
+      <div class="empty-state">
+        <p>No category requests yet.</p>
+        <a href="/requester/category-requests/new" class="btn btn-primary">Request Items by Category</a>
+      </div>
+    <% } else { %>
+      <% categoryRequests.forEach((reqItem) => { %>
+        <article class="req-card <%= reqItem.status !== 'open' ? 'req-card-muted' : '' %>">
+          <div class="req-card-header">
+            <span class="org-tag">🏠 <%= reqItem.requesterName %></span>
+            <div class="badge-group">
+              <span class="badge badge-urgency-<%= (reqItem.urgency || 'medium').toLowerCase() %>">
+                <%= reqItem.urgency || 'Medium' %>
+              </span>
+              <span class="badge <%= reqItem.status === 'open' ? 'badge-green' : reqItem.status === 'fulfilled' ? 'badge-blue' : 'badge-gray' %>">
+                <%= reqItem.status %>
+              </span>
+            </div>
+          </div>
+
+          <h2 class="req-title"><%= reqItem.title %></h2>
+
+          <!-- Generic Categories -->
+          <div class="chip-row">
+            <% (reqItem.categories || []).forEach((cat) => { %>
+              <span class="cat-pill"><%= cat %></span>
+            <% }) %>
+          </div>
+
+          <!-- Specific Requested Items -->
+          <% if (reqItem.specificItems && reqItem.specificItems.length > 0) { %>
+            <div class="specific-box">
+              <span class="specific-label">Specific items requested:</span>
+              <div class="chip-row">
+                <% reqItem.specificItems.forEach((sub) => { %>
+                  <span class="item-chip"><%= sub %></span>
+                <% }) %>
+              </div>
+            </div>
+          <% } %>
+
+          <% if (reqItem.notes) { %>
+            <p class="req-desc"><%= reqItem.notes %></p>
+          <% } %>
+
+          <p class="req-meta">
+            📍 <%= reqItem.location || 'Location not set' %> · Condition: <%= reqItem.condition || 'Good' %>
+          </p>
+
+          <div class="req-actions">
+            <a href="/requester/category-requests/<%= reqItem.id %>/edit" class="btn btn-outline btn-sm">Edit</a>
+
+            <% if (reqItem.status === 'open') { %>
+              <form action="/requester/category-requests/<%= reqItem.id %>/status" method="POST">
+                <input type="hidden" name="status" value="paused" />
+                <button type="submit" class="btn btn-outline btn-sm">Pause</button>
+              </form>
+              <form action="/requester/category-requests/<%= reqItem.id %>/status" method="POST">
+                <input type="hidden" name="status" value="fulfilled" />
+                <button type="submit" class="btn btn-primary btn-sm">Fulfilled</button>
+              </form>
+            <% } else { %>
+              <form action="/requester/category-requests/<%= reqItem.id %>/status" method="POST">
+                <input type="hidden" name="status" value="open" />
+                <button type="submit" class="btn btn-outline btn-sm">Reopen</button>
+              </form>
+            <% } %>
+
+            <form
+              action="/requester/category-requests/<%= reqItem.id %>/delete"
+              method="POST"
+              onsubmit="return confirm('Delete this request?');"
+            >
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </div>
+        </article>
+      <% }) %>
+    <% } %>
+  </section>
+
+  <%- include('_bottom-nav') %>
+</div>
+
+<%- include('partials/footer') %>

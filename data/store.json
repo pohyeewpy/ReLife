@@ -23,5 +23,58 @@
       "createdAt": "2026-12-03T14:30:00.000Z"
     }
   ],
-  "requests": []
+  "requests": [
+    {
+      "id": "req-1796444890358",
+      "itemId": "item-1",
+      "requesterName": "Alex (Publisher)",
+      "message": "",
+      "status": "pending",
+      "createdAt": "2026-12-05T04:28:10.358Z"
+    }
+  ],
+  "requesters": [
+    {
+      "id": "req-elderly-123",
+      "name": "Elderly Home 123",
+      "type": "Elderly Care",
+      "location": "123 Silver Oak Ave, North District"
+    },
+    {
+      "id": "req-orphanage-abc",
+      "name": "Orphanage ABC",
+      "type": "Children's Home",
+      "location": "45 Sunshine Rd, Central Park Area"
+    }
+  ],
+  "categoryRequests": [
+    {
+      "id": "catreq-1",
+      "requesterId": "req-elderly-123",
+      "requesterName": "Elderly Home 123",
+      "title": "Living Room Seating Needed",
+      "categories": ["Furniture"],
+      "specificItems": ["Sofa", "Chairs", "Side Table"],
+      "urgency": "High",
+      "condition": "Good / Working",
+      "location": "123 Silver Oak Ave, North District",
+      "notes": "Looking for comfortable sofas and sturdy chairs with armrests for our residents' lounge.",
+      "status": "open",
+      "createdAt": "2026-12-01T09:00:00.000Z"
+    },
+    {
+      "id": "catreq-2",
+      "requesterId": "req-orphanage-abc",
+      "requesterName": "Orphanage ABC",
+      "title": "Reading Corner & Playroom Items",
+      "categories": ["Books", "Toys"],
+      "specificItems": ["Children's Storybooks", "Educational Toys", "Board Games", "Building Blocks"],
+      "urgency": "Medium",
+      "condition": "Clean & Complete",
+      "location": "45 Sunshine Rd, Central Park Area",
+      "notes": "Collecting age-appropriate books and toys for children aged 4–12.",
+      "status": "open",
+      "createdAt": "2026-12-03T14:30:00.000Z"
+    }
+  ]
 }
