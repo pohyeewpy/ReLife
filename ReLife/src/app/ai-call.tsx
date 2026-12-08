@@ -159,7 +159,7 @@ export default function AICallScreen() {
         if (msg === 'MISSING_API_KEY') {
           setMissingKey(true);
           setCallError(
-            'Gemini API key not set in src/config/gemini-key.local.ts. Add your key for live AI vision, or tap "Demo AI Reply" below.'
+            'Live AI vision requires a server GEMINI_API_KEY (or EXPO_PUBLIC_GEMINI_API_KEY locally). Tap "Demo AI Reply" below to try the interactive demo.'
           );
         } else {
           setCallError(msg);

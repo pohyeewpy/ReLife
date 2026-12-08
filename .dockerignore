@@ -1,0 +1,16 @@
+.git
+.expo
+node_modules
+ReLife/node_modules
+ReLife/.expo
+ReLife/dist
+ReLife/web-build
+ReLife/ios
+ReLife/android
+ReLife/.env
+ReLife/.env*.local
+ReLife/src/config/*.local.ts
+src
+public
+data
+.DS_Store
