@@ -1,9 +1,12 @@
-import { LOCAL_GEMINI_API_KEY } from '@/config/gemini-key.local';
+import { Platform } from 'react-native';
+
 import {
   ItemCategory,
   ItemCondition,
   ItemIntent,
 } from '@/context/relife-store';
+
+import geminiSpec from './gemini-spec.json';
 
 export type PathSuitability = 'Best Match' | 'Good Option' | 'Possible' | 'Not Ideal';
 
@@ -52,92 +55,20 @@ const VALID_SUITABILITY: PathSuitability[] = [
   'Not Ideal',
 ];
 
-const ITEM_REPORT_SCHEMA = {
-  type: 'object',
-  properties: {
-    title: {
-      type: 'string',
-      description: 'Short, clear listing title for the photographed item (3-6 words).',
-    },
-    category: {
-      type: 'string',
-      enum: VALID_CATEGORIES,
-      description: 'Best matching category for the item.',
-    },
-    condition: {
-      type: 'string',
-      enum: VALID_CONDITIONS,
-      description: 'Visual condition of the item.',
-    },
-    recommendedIntent: {
-      type: 'string',
-      enum: ALL_INTENTS,
-      description: 'The single best second-life path for this item.',
-    },
-    isGeneralWaste: {
-      type: 'boolean',
-      description:
-        'True ONLY if the item is unusable trash/general waste (e.g. crumpled/used tissue, soiled napkins, food scraps, heavily soiled food packaging, used hygiene items, broken unusable debris) that should NOT be reused, repaired, donated, or recycled.',
-    },
-    disposalAdvice: {
-      type: 'string',
-      description:
-        'Short 1-2 sentence responsible disposal note (especially important if isGeneralWaste is true, e.g., dispose in a general waste bin rather than Singapore Bloobins).',
-    },
-    description: {
-      type: 'string',
-      description:
-        'Helpful 1-2 sentence listing description mentioning visible details and usability.',
-    },
-    pathReports: {
-      type: 'array',
-      description:
-        'Exactly 4 entries, one for each path: Reuse, Repair, Donate, Recycle.',
-      items: {
-        type: 'object',
-        properties: {
-          intent: {
-            type: 'string',
-            enum: ALL_INTENTS,
-          },
-          suitability: {
-            type: 'string',
-            enum: VALID_SUITABILITY,
-          },
-          summary: {
-            type: 'string',
-            description: '2 sentences explaining how this specific option applies to the item.',
-          },
-          steps: {
-            type: 'array',
-            items: { type: 'string' },
-            description: '2 to 3 short, practical action steps for the user.',
-          },
-          impact: {
-            type: 'string',
-            description: '1 short sentence on the sustainability or community impact.',
-          },
-          safetyNote: {
-            type: 'string',
-            description:
-              '1 concise safety or hygiene risk reminder specific to this item and path (e.g., BPA/microplastics or hot-liquid risks for reused plastic bottles, electrical/battery hazards, sharp edges, mould, or structural wear).',
-          },
-        },
-        required: ['intent', 'suitability', 'summary', 'steps', 'impact', 'safetyNote'],
-      },
-    },
-  },
-  required: [
-    'title',
-    'category',
-    'condition',
-    'recommendedIntent',
-    'isGeneralWaste',
-    'disposalAdvice',
-    'description',
-    'pathReports',
-  ],
-};
+function extractErrorDetails(payload: unknown): { code?: string; message?: string } {
+  if (!payload || typeof payload !== 'object' || !('error' in payload)) {
+    return {};
+  }
+  const err = (payload as { error?: unknown }).error;
+  if (!err || typeof err !== 'object') {
+    return {};
+  }
+  const errObj = err as { code?: unknown; message?: unknown };
+  return {
+    code: typeof errObj.code === 'string' ? errObj.code : undefined,
+    message: typeof errObj.message === 'string' ? errObj.message : undefined,
+  };
+}
 
 function extractTextFromInteraction(payload: unknown): string | null {
   if (!payload || typeof payload !== 'object') return null;
@@ -170,6 +101,136 @@ function extractTextFromInteraction(payload: unknown): string | null {
   }
 
   return null;
+}
+
+async function callDirectGemini({
+  apiKey,
+  prompt,
+  base64,
+  mimeType,
+  schema,
+}: {
+  apiKey: string;
+  prompt: string;
+  base64: string;
+  mimeType: string;
+  schema: Record<string, unknown>;
+}): Promise<unknown> {
+  const response = await fetch(geminiSpec.interactionsEndpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+      'Api-Revision': geminiSpec.apiRevision,
+    },
+    body: JSON.stringify({
+      model: geminiSpec.model,
+      input: [
+        { type: 'text', text: prompt },
+        {
+          type: 'image',
+          data: base64,
+          mime_type: mimeType,
+        },
+      ],
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema,
+      },
+    }),
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const { message } = extractErrorDetails(payload);
+    throw new Error(message || `Gemini API request failed (${response.status})`);
+  }
+  return payload;
+}
+
+class ProxyResponseError extends Error {}
+
+async function requestGeminiInteraction({
+  proxyPath,
+  proxyBody,
+  directPrompt,
+  directSchema,
+  base64,
+  mimeType,
+  missingKeyErrorCode,
+}: {
+  proxyPath: '/api/analyse-photo' | '/api/analyse-live';
+  proxyBody: Record<string, unknown>;
+  directPrompt: string;
+  directSchema: Record<string, unknown>;
+  base64: string;
+  mimeType: string;
+  missingKeyErrorCode?: string;
+}): Promise<unknown> {
+  const clientApiKey = (process.env.EXPO_PUBLIC_GEMINI_API_KEY || '').trim();
+  const configuredApiBase = (process.env.EXPO_PUBLIC_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  const shouldUseProxy = Platform.OS === 'web' || Boolean(configuredApiBase);
+
+  if (shouldUseProxy) {
+    const endpoint = configuredApiBase ? `${configuredApiBase}${proxyPath}` : proxyPath;
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(proxyBody),
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const payload = await response.json().catch(() => null);
+        if (response.ok) {
+          return payload;
+        }
+        const { code, message } = extractErrorDetails(payload);
+        if (code === 'MISSING_API_KEY') {
+          if (clientApiKey) {
+            return callDirectGemini({
+              apiKey: clientApiKey,
+              prompt: directPrompt,
+              base64,
+              mimeType,
+              schema: directSchema,
+            });
+          }
+          throw new ProxyResponseError(
+            missingKeyErrorCode ||
+              message ||
+              'Server GEMINI_API_KEY is not configured.'
+          );
+        }
+        throw new ProxyResponseError(message || `Analysis request failed (${response.status})`);
+      }
+    } catch (err) {
+      if (err instanceof ProxyResponseError) {
+        throw err;
+      }
+      // If a dedicated remote API base URL was configured, surface network failures rather than silently falling back
+      if (configuredApiBase && !clientApiKey) {
+        throw err;
+      }
+    }
+  }
+
+  if (!clientApiKey) {
+    throw new Error(
+      missingKeyErrorCode ||
+        'Missing GEMINI_API_KEY on server (or EXPO_PUBLIC_GEMINI_API_KEY in .env.local).'
+    );
+  }
+
+  return callDirectGemini({
+    apiKey: clientApiKey,
+    prompt: directPrompt,
+    base64,
+    mimeType,
+    schema: directSchema,
+  });
 }
 
 function buildFallbackReport(intent: ItemIntent, isRecommended: boolean): PathReport {
@@ -321,62 +382,14 @@ export async function analyseItemPhoto({
   base64: string;
   mimeType?: string;
 }): Promise<ItemAnalysisResult> {
-  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY || LOCAL_GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('Missing EXPO_PUBLIC_GEMINI_API_KEY in .env.local');
-  }
-
-  const prompt =
-    'You are a strict circular-economy sustainability assistant in Singapore (following Singapore NEA recycling guidelines). ' +
-    'Inspect this photo of an item and generate a structured second-life report. ' +
-    'Evaluate ALL FOUR options in pathReports: Reuse, Repair, Donate (charities, orphanages, shelters), and Recycle. ' +
-    'CRITICAL RULES: ' +
-    '1) Be honest and strict. If the item is unusable trash or soiled/hygiene waste (such as crumpled/used tissue paper, paper towels, used napkins, food waste, greasy/soiled food containers, used personal hygiene items, broken shards), set isGeneralWaste=true and mark ALL unsuitable paths as suitability="Not Ideal". ' +
-    '2) Remember Singapore NEA rules: used tissues, paper towels, and contaminated paper CANNOT go into Bloobin recycling bins and MUST NOT be donated or reused. ' +
-    '3) Only mark Donate as Best Match / Good Option / Possible if the item is genuinely clean, safe, and usable by another person or organisation. ' +
-    '4) Always include a clear safetyNote reminding the user of hygiene, material, or safety risks. ' +
-    'Return JSON matching the requested schema.';
-
-  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-      'Api-Revision': '2026-05-20',
-    },
-    body: JSON.stringify({
-      model: 'gemini-4-hydrogen',
-      input: [
-        { type: 'text', text: prompt },
-        {
-          type: 'image',
-          data: base64,
-          mime_type: mimeType,
-        },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: ITEM_REPORT_SCHEMA,
-      },
-    }),
+  const payload = await requestGeminiInteraction({
+    proxyPath: '/api/analyse-photo',
+    proxyBody: { base64, mimeType },
+    directPrompt: geminiSpec.photoPrompt,
+    directSchema: geminiSpec.itemReportSchema as Record<string, unknown>,
+    base64,
+    mimeType,
   });
-
-  const payload = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const errMsg =
-      (payload &&
-        typeof payload === 'object' &&
-        'error' in payload &&
-        payload.error &&
-        typeof payload.error === 'object' &&
-        'message' in payload.error &&
-        typeof payload.error.message === 'string' &&
-        payload.error.message) ||
-      `Gemini API request failed (${response.status})`;
-    throw new Error(errMsg);
-  }
 
   const outputText = extractTextFromInteraction(payload);
   if (!outputText) {
@@ -399,55 +412,6 @@ export interface LiveCallAssessment {
   quickTips: string[];
 }
 
-const LIVE_CALL_SCHEMA = {
-  type: 'object',
-  properties: {
-    itemDetected: {
-      type: 'string',
-      description: 'Short name of the main object visible in the camera frame (2-5 words).',
-    },
-    verdict: {
-      type: 'string',
-      enum: ['Reuse', 'Repair', 'Donate', 'Recycle', 'Dispose'],
-      description:
-        'Single best sustainability action for this item. Use Dispose if it cannot be reused, repaired, donated, or recycled.',
-    },
-    canDonate: {
-      type: 'boolean',
-      description:
-        'True ONLY if the item is clean, functional, safe, and suitable to donate to someone else. False if broken, unsafe, heavily worn, or trash/recyclable only.',
-    },
-    canRecycle: {
-      type: 'boolean',
-      description:
-        'True if the item can be recycled through standard or specialized recycling. False if it is non-recyclable waste, contaminated, or cannot be recycled.',
-    },
-    confidence: {
-      type: 'string',
-      enum: ['High', 'Medium', 'Low'],
-    },
-    spokenResponse: {
-      type: 'string',
-      description:
-        'Warm, conversational 2-3 sentence spoken answer for a live video call explaining the verdict and why.',
-    },
-    quickTips: {
-      type: 'array',
-      items: { type: 'string' },
-      description: '2-3 short, practical next steps for the user.',
-    },
-  },
-  required: [
-    'itemDetected',
-    'verdict',
-    'canDonate',
-    'canRecycle',
-    'confidence',
-    'spokenResponse',
-    'quickTips',
-  ],
-};
-
 const VALID_LIVE_VERDICTS: LiveVerdict[] = ['Reuse', 'Repair', 'Donate', 'Recycle', 'Dispose'];
 
 export async function analyseLiveVideoFrame({
@@ -459,62 +423,20 @@ export async function analyseLiveVideoFrame({
   mimeType?: string;
   userQuestion?: string;
 }): Promise<LiveCallAssessment> {
-  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY || LOCAL_GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('MISSING_API_KEY');
-  }
-
   const questionPart = userQuestion?.trim()
     ? ` The user is asking: "${userQuestion.trim()}". Answer their question directly.`
     : '';
+  const directPrompt = `${geminiSpec.liveCallPromptPrefix}${questionPart} Return JSON matching the requested schema.`;
 
-  const prompt =
-    'You are ReLife AI on a real-time video call with a user holding up an item to their phone camera. ' +
-    'Inspect the live video frame and decide whether the item is best suited to Reuse, Repair, Donate, or Recycle. ' +
-    'Respond naturally and warmly as if speaking on a video call (2-3 short sentences in spokenResponse), plus 2-3 brief actionable quickTips.' +
-    questionPart +
-    ' Return JSON matching the requested schema.';
-
-  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-      'Api-Revision': '2026-05-20',
-    },
-    body: JSON.stringify({
-      model: 'gemini-4-hydrogen',
-      input: [
-        { type: 'text', text: prompt },
-        {
-          type: 'image',
-          data: base64,
-          mime_type: mimeType,
-        },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: LIVE_CALL_SCHEMA,
-      },
-    }),
+  const payload = await requestGeminiInteraction({
+    proxyPath: '/api/analyse-live',
+    proxyBody: { base64, mimeType, userQuestion },
+    directPrompt,
+    directSchema: geminiSpec.liveCallSchema as Record<string, unknown>,
+    base64,
+    mimeType,
+    missingKeyErrorCode: 'MISSING_API_KEY',
   });
-
-  const payload = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const errMsg =
-      (payload &&
-        typeof payload === 'object' &&
-        'error' in payload &&
-        payload.error &&
-        typeof payload.error === 'object' &&
-        'message' in payload.error &&
-        typeof payload.error.message === 'string' &&
-        payload.error.message) ||
-      `Gemini API request failed (${response.status})`;
-    throw new Error(errMsg);
-  }
 
   const outputText = extractTextFromInteraction(payload);
   if (!outputText) {

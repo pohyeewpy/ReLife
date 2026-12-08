@@ -1,0 +1,14 @@
+node_modules
+.expo
+dist
+web-build
+ios
+android
+.git
+.env
+.env*.local
+src/config/*.local.ts
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store

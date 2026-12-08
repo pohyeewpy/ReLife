@@ -1,0 +1,146 @@
+{
+  "model": "gemini-4-hydrogen",
+  "apiRevision": "2026-05-20",
+  "interactionsEndpoint": "https://generativelanguage.googleapis.com/v1beta/interactions",
+  "photoPrompt": "You are a strict circular-economy sustainability assistant in Singapore (following Singapore NEA recycling guidelines). Inspect this photo of an item and generate a structured second-life report. Evaluate ALL FOUR options in pathReports: Reuse, Repair, Donate (charities, orphanages, shelters), and Recycle. CRITICAL RULES: 1) Be honest and strict. If the item is unusable trash or soiled/hygiene waste (such as crumpled/used tissue paper, paper towels, used napkins, food waste, greasy/soiled food containers, used personal hygiene items, broken shards), set isGeneralWaste=true and mark ALL unsuitable paths as suitability=\"Not Ideal\". 2) Remember Singapore NEA rules: used tissues, paper towels, and contaminated paper CANNOT go into Bloobin recycling bins and MUST NOT be donated or reused. 3) Only mark Donate as Best Match / Good Option / Possible if the item is genuinely clean, safe, and usable by another person or organisation. 4) Always include a clear safetyNote reminding the user of hygiene, material, or safety risks. Return JSON matching the requested schema.",
+  "liveCallPromptPrefix": "You are ReLife AI on a real-time video call with a user holding up an item to their phone camera. Inspect the live video frame and decide whether the item is best suited to Reuse, Repair, Donate, or Recycle. Respond naturally and warmly as if speaking on a video call (2-3 short sentences in spokenResponse), plus 2-3 brief actionable quickTips.",
+  "itemReportSchema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "Short, clear listing title for the photographed item (3-6 words)."
+      },
+      "category": {
+        "type": "string",
+        "enum": [
+          "Furniture",
+          "Electronics",
+          "Clothing",
+          "Books",
+          "Sports & Outdoors",
+          "Other"
+        ],
+        "description": "Best matching category for the item."
+      },
+      "condition": {
+        "type": "string",
+        "enum": ["Like New", "Good", "Fair"],
+        "description": "Visual condition of the item."
+      },
+      "recommendedIntent": {
+        "type": "string",
+        "enum": ["Reuse", "Repair", "Donate", "Recycle"],
+        "description": "The single best second-life path for this item."
+      },
+      "isGeneralWaste": {
+        "type": "boolean",
+        "description": "True ONLY if the item is unusable trash/general waste (e.g. crumpled/used tissue, soiled napkins, food scraps, heavily soiled food packaging, used hygiene items, broken unusable debris) that should NOT be reused, repaired, donated, or recycled."
+      },
+      "disposalAdvice": {
+        "type": "string",
+        "description": "Short 1-2 sentence responsible disposal note (especially important if isGeneralWaste is true, e.g., dispose in a general waste bin rather than Singapore Bloobins)."
+      },
+      "description": {
+        "type": "string",
+        "description": "Helpful 1-2 sentence listing description mentioning visible details and usability."
+      },
+      "pathReports": {
+        "type": "array",
+        "description": "Exactly 4 entries, one for each path: Reuse, Repair, Donate, Recycle.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "intent": {
+              "type": "string",
+              "enum": ["Reuse", "Repair", "Donate", "Recycle"]
+            },
+            "suitability": {
+              "type": "string",
+              "enum": ["Best Match", "Good Option", "Possible", "Not Ideal"]
+            },
+            "summary": {
+              "type": "string",
+              "description": "2 sentences explaining how this specific option applies to the item."
+            },
+            "steps": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "2 to 3 short, practical action steps for the user."
+            },
+            "impact": {
+              "type": "string",
+              "description": "1 short sentence on the sustainability or community impact."
+            },
+            "safetyNote": {
+              "type": "string",
+              "description": "1 concise safety or hygiene risk reminder specific to this item and path (e.g., BPA/microplastics or hot-liquid risks for reused plastic bottles, electrical/battery hazards, sharp edges, mould, or structural wear)."
+            }
+          },
+          "required": [
+            "intent",
+            "suitability",
+            "summary",
+            "steps",
+            "impact",
+            "safetyNote"
+          ]
+        }
+      }
+    },
+    "required": [
+      "title",
+      "category",
+      "condition",
+      "recommendedIntent",
+      "isGeneralWaste",
+      "disposalAdvice",
+      "description",
+      "pathReports"
+    ]
+  },
+  "liveCallSchema": {
+    "type": "object",
+    "properties": {
+      "itemDetected": {
+        "type": "string",
+        "description": "Short name of the main object visible in the camera frame (2-5 words)."
+      },
+      "verdict": {
+        "type": "string",
+        "enum": ["Reuse", "Repair", "Donate", "Recycle", "Dispose"],
+        "description": "Single best sustainability action for this item. Use Dispose if it cannot be reused, repaired, donated, or recycled."
+      },
+      "canDonate": {
+        "type": "boolean",
+        "description": "True ONLY if the item is clean, functional, safe, and suitable to donate to someone else. False if broken, unsafe, heavily worn, or trash/recyclable only."
+      },
+      "canRecycle": {
+        "type": "boolean",
+        "description": "True if the item can be recycled through standard or specialized recycling. False if it is non-recyclable waste, contaminated, or cannot be recycled."
+      },
+      "confidence": {
+        "type": "string",
+        "enum": ["High", "Medium", "Low"]
+      },
+      "spokenResponse": {
+        "type": "string",
+        "description": "Warm, conversational 2-3 sentence spoken answer for a live video call explaining the verdict and why."
+      },
+      "quickTips": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "2-3 short, practical next steps for the user."
+      }
+    },
+    "required": [
+      "itemDetected",
+      "verdict",
+      "canDonate",
+      "canRecycle",
+      "confidence",
+      "spokenResponse",
+      "quickTips"
+    ]
+  }
+}
