@@ -4,7 +4,7 @@
   "description": "ReLife - Item publishing and requesting web app",
   "main": "ReLife/server.js",
   "scripts": {
-    "build": "(test -d ReLife/node_modules || npm --prefix ReLife install --no-audit --no-fund) && npm --prefix ReLife run build:web",
+    "build": "(test -f firebase-applet-config.json && cp firebase-applet-config.json ReLife/firebase-applet-config.json || true) && (test -d ReLife/node_modules || npm --prefix ReLife install --no-audit --no-fund) && npm --prefix ReLife run build:web",
     "start": "node ReLife/server.js",
     "dev": "(test -f ReLife/dist/index.html || npm run build) && node ReLife/server.js",
     "lint": "npm --prefix ReLife run lint"
